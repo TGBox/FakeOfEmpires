@@ -22,7 +22,11 @@ const WORK_ANIMATIONS: Dictionary = {
 	GameData.FARM: &"farm",
 }
 const TEAM_SHADER: Shader = preload("res://assets/materials/team_color.gdshader")
-const PLAYER_COLORS: Array[Color] = [Color(0.25, 0.42, 1.0), Color(0.85, 0.12, 0.1)]
+const FOG_SHADER: Shader = preload("res://assets/materials/fog.gdshader")
+const PLAYER_COLORS: Array[Color] = [
+	Color(0.25, 0.42, 1.0), Color(0.85, 0.12, 0.1), Color(0.95, 0.85, 0.15), Color(0.55, 0.33, 0.14),
+	Color(0.98, 0.52, 0.08), Color(0.2, 0.7, 0.2), Color(0.62, 0.62, 0.62), Color(0.1, 0.75, 0.75),
+]
 ## Buildings that look different from the Bronze Age on.
 const LATE_BUILDINGS: Array[StringName] = [GameData.HOUSE, GameData.TOWN_CENTER]
 const STRIKE_SECONDS: float = 0.55
@@ -32,6 +36,14 @@ const BURNING_BELOW: float = 0.5
 var world: SimWorld
 var selection: Array[int] = []
 
+## What the person at the screen knows, or null when everything is shown.
+var vision: SimVision = null
+var fog_texture: ImageTexture = null
+var _vision_version: int = -1
+## Foreign buildings that have been seen, and sprites of those that were torn
+## down out of sight.
+var _seen: Dictionary[int, bool] = {}
+var _ghosts: Array[Sprite2D] = []
 var _team_materials: Array[ShaderMaterial] = []
 var _sprites: Dictionary[int, Sprite2D] = {}
 var _alpha_images: Dictionary[Texture2D, Image] = {}
@@ -40,6 +52,7 @@ var _blend: float = 0.0
 
 @onready var _objects: Node2D = $Objects
 @onready var _flat: Node2D = $Flat
+@onready var _fog: Polygon2D = $Fog
 @onready var _missiles: Node2D = $Missiles
 @onready var _ground_marks: Node2D = $GroundMarks
 @onready var _status_bars: Node2D = $StatusBars
@@ -48,6 +61,8 @@ var _blend: float = 0.0
 func setup(new_world: SimWorld) -> void:
 	world = new_world
 	_build_terrain()
+	vision = world.players[PlayerInput.PLAYER].vision
+	_build_fog()
 	for player: int in world.players.size():
 		var material: ShaderMaterial = null
 		if player > 0:
@@ -103,6 +118,62 @@ func _build_terrain() -> void:
 	ground.texture = ImageTexture.create_from_image(Image.create_empty(1, 1, false, Image.FORMAT_RGB8))
 	ground.uv = PackedVector2Array([Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)])
 	ground.material = material
+
+
+func _build_fog() -> void:
+	_fog.visible = vision != null
+	if vision == null:
+		return
+	var ground: Polygon2D = $Ground
+	_fog.polygon = ground.polygon
+	_fog.texture = ground.texture
+	_fog.uv = ground.uv
+	fog_texture = ImageTexture.create_from_image(_vision_image())
+	_fog.material = fog_material(fog_texture)
+
+
+static func fog_material(texture: Texture2D) -> ShaderMaterial:
+	var material: ShaderMaterial = ShaderMaterial.new()
+	material.shader = FOG_SHADER
+	material.set_shader_parameter("vision", texture)
+	return material
+
+
+func _vision_image() -> Image:
+	return Image.create_from_data(vision.size, vision.size, false, Image.FORMAT_L8, vision.state)
+
+
+## Hides what others do out of sight and uncovers what has been found.
+func _refresh_vision() -> void:
+	if vision == null:
+		return
+	if vision.version != _vision_version:
+		_vision_version = vision.version
+		fog_texture.update(_vision_image())
+		for building: SimBuilding in world.buildings.values():
+			if not _seen.has(building.id) and (not _is_foreign(building) or vision.can_see(building)):
+				_seen[building.id] = true
+			_sprites[building.id].visible = _seen.has(building.id)
+		for ghost: Sprite2D in _ghosts.duplicate():
+			if vision.is_visible(Vector2i(Iso.to_tile(ghost.position).floor())):
+				_ghosts.erase(ghost)
+				ghost.queue_free()
+	for unit: SimUnit in world.units.values():
+		_sprites[unit.id].visible = not _is_foreign(unit) or vision.is_visible(unit.cell())
+
+
+## False for things that are hidden in the fog.
+func is_shown(id: int) -> bool:
+	return _sprites.has(id) and _sprites[id].visible
+
+
+func _is_foreign(entity: SimEntity) -> bool:
+	return entity.player != PlayerInput.PLAYER
+
+
+## True when the person at the screen can currently see this spot on the map.
+func is_in_sight(tile: Vector2) -> bool:
+	return vision == null or vision.is_visible(Vector2i(tile.floor()))
 
 
 # --- entities ---------------------------------------------------------------
@@ -166,13 +237,21 @@ func _show_corpse(sprite: Sprite2D, kind: StringName, row: int) -> void:
 
 
 func _on_entity_removed(entity: SimEntity) -> void:
-	_sprites[entity.id].queue_free()
+	var sprite: Sprite2D = _sprites[entity.id]
 	_sprites.erase(entity.id)
+	if vision != null and entity is SimBuilding and _seen.has(entity.id) and _is_foreign(entity) and not vision.can_see(entity):
+		# Nobody has noticed yet that this building is gone.
+		_ghosts.append(sprite)
+	else:
+		sprite.queue_free()
+	_seen.erase(entity.id)
 
 
 ## Fallen people and ruins stay on the ground for a while.
 func _on_entity_died(entity: SimEntity) -> void:
 	if entity.player == GameData.NATURE or not _sprites.has(entity.id):
+		return
+	if vision != null and not vision.can_see(entity):
 		return
 	var remains: Sprite2D = Sprite2D.new()
 	remains.position = _sprites[entity.id].position
@@ -207,6 +286,7 @@ func _on_tech_completed(player: int, _tech: StringName) -> void:
 func refresh(blend: float, delta: float) -> void:
 	_clock += delta
 	_blend = blend
+	_refresh_vision()
 	for unit: SimUnit in world.units.values():
 		_refresh_unit(unit)
 	for building: SimBuilding in world.buildings.values():
@@ -277,6 +357,8 @@ func pick(point: Vector2) -> int:
 	var best: int = 0
 	var best_depth: float = -INF
 	for unit: SimUnit in world.units.values():
+		if not _sprites[unit.id].visible:
+			continue
 		var feet: Vector2 = Iso.to_screen(unit.position)
 		var cell: float = UnitSprites.cell_size(unit.kind)
 		if absf(point.x - feet.x) < cell * 0.14 and point.y > feet.y - cell * 0.48 and point.y < feet.y + 6.0 and feet.y > best_depth:
@@ -291,7 +373,7 @@ func pick(point: Vector2) -> int:
 			if id == 0 or not _sprites.has(id):
 				continue
 			var sprite: Sprite2D = _sprites[id]
-			if sprite.position.y > best_depth and _is_opaque(sprite, point):
+			if sprite.visible and sprite.position.y > best_depth and _is_opaque(sprite, point):
 				best = id
 				best_depth = sprite.position.y
 	return best
@@ -320,6 +402,8 @@ func units_in_rect(rect: Rect2, player: int) -> Array[int]:
 func _draw_ground_marks() -> void:
 	for id: int in selection:
 		var entity: SimEntity = world.get_entity(id)
+		if entity == null or not _sprites[id].visible:
+			continue
 		var points: PackedVector2Array
 		if entity is SimUnit:
 			var spot: Vector2 = (entity as SimUnit).previous_position.lerp((entity as SimUnit).position, _blend)
@@ -332,12 +416,14 @@ func _draw_ground_marks() -> void:
 		else:
 			continue
 		points.append(points[0])
-		var is_hostile: bool = entity.player > 0
+		var is_hostile: bool = entity.player >= 0 and world.is_hostile(PlayerInput.PLAYER, entity.player)
 		_ground_marks.draw_polyline(points, Color(1.0, 0.35, 0.3) if is_hostile else Color.WHITE, 1.5)
 
 
 func _draw_missiles() -> void:
 	for missile: SimProjectile in world.projectiles:
+		if not is_in_sight(missile.origin) and not is_in_sight(missile.goal):
+			continue
 		var progress: float = clampf((missile.elapsed + _blend * SimWorld.TICK) / missile.duration, 0.0, 1.0)
 		var from: Vector2 = Iso.to_screen(missile.origin) - Vector2(0.0, 24.0)
 		var to: Vector2 = Iso.to_screen(missile.goal) - Vector2(0.0, 10.0)
@@ -371,11 +457,11 @@ func _draw_flames(building: SimBuilding) -> void:
 
 func _draw_status_bars() -> void:
 	for building: SimBuilding in world.buildings.values():
-		if building.is_complete and building.hp < building.max_hp * BURNING_BELOW and building.kind != GameData.FARM:
+		if building.is_complete and _sprites[building.id].visible and building.hp < building.max_hp * BURNING_BELOW and building.kind != GameData.FARM:
 			_draw_flames(building)
 	for id: int in selection:
 		var entity: SimEntity = world.get_entity(id)
-		if entity == null or entity is SimResource:
+		if entity == null or entity is SimResource or not _sprites[id].visible or entity.kind in GameData.RELICS:
 			continue
 		var width: float = 26.0
 		var spot: Vector2 = _sprites[id].position - Vector2(0.0, 42.0)

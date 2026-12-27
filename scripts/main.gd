@@ -14,15 +14,16 @@ var _accumulator: float = 0.0
 
 
 func _ready() -> void:
-	if GameManager.map_seed == 0:
-		GameManager.map_seed = randi()
-	world = MapGenerator.create_world(GameManager.map_seed, MapGenerator.DEFAULT_SIZE, GameManager.mode)
+	world = GameManager.loaded_world
+	GameManager.loaded_world = null
+	if world == null:
+		world = MapGenerator.create_world(GameManager.settings)
 	_add_test_units()
 	_view.setup(world)
 	_input.setup(_view, _camera)
 	_hud.setup(_input)
 	_camera.map_size = world.map.size
-	_camera.move_to(Iso.to_screen(world.units.values()[0].position))
+	_camera.move_to(_first_view())
 
 
 func _process(delta: float) -> void:
@@ -37,6 +38,17 @@ func _process(delta: float) -> void:
 				# Slow down instead of falling further and further behind.
 				_accumulator = 0.0
 	_view.refresh(clampf(_accumulator / SimWorld.TICK, 0.0, 1.0), delta)
+
+
+## Looks at the first own building or unit.
+func _first_view() -> Vector2:
+	for building: SimBuilding in world.buildings.values():
+		if building.player == PlayerInput.PLAYER:
+			return Iso.to_screen(building.center())
+	for unit: SimUnit in world.units.values():
+		if unit.player == PlayerInput.PLAYER:
+			return Iso.to_screen(unit.position)
+	return Iso.to_screen(Vector2.ONE * world.map.size * 0.5)
 
 
 ## Load test: "godot --path . -- --units=200" starts with that many villagers.

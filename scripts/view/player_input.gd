@@ -228,7 +228,7 @@ func _order(point: Vector2) -> void:
 	for id: int in ids:
 		var unit: SimUnit = world.units[id]
 		# Priests in an army follow it when they cannot convert the target.
-		var is_useless: bool = ids.size() > 1 and unit.kind == GameData.PRIEST and target != null and target.player > 0 and not SimCombat.can_convert(world, unit, target)
+		var is_useless: bool = ids.size() > 1 and unit.kind == GameData.PRIEST and target != null and world.is_hostile(PLAYER, target.player) and not SimCombat.can_convert(world, unit, target)
 		if world.can_interact(unit, target) and not is_useless:
 			helpers.append(id)
 		else:
@@ -246,7 +246,7 @@ func move_selected_to(tile: Vector2) -> void:
 func _place(point: Vector2, is_repeating: bool) -> void:
 	var cells: Array[Vector2i] = _cells_to_build(point)
 	_issue(&"build", {"units": selected_units(), "kind": placing, "cells": cells})
-	if not is_repeating and cells.any(func(cell: Vector2i) -> bool: return world.can_place(placing, cell)):
+	if not is_repeating and cells.any(func(cell: Vector2i) -> bool: return can_build_at(cell)):
 		placing = &""
 
 
@@ -260,6 +260,10 @@ func _cells_to_build(point: Vector2) -> Array[Vector2i]:
 	for step: int in steps + 1:
 		result.append(Vector2i((Vector2(_wall_start).lerp(Vector2(end), float(step) / maxi(steps, 1))).round()))
 	return result
+
+
+func can_build_at(cell: Vector2i) -> bool:
+	return world.can_place(placing, cell) and world.is_known_ground(PLAYER, placing, cell)
 
 
 func _placement_cell(point: Vector2) -> Vector2i:
@@ -296,7 +300,7 @@ func _draw() -> void:
 		var texture: Texture2D = WorldView.building_texture(owner.current_kind(placing), owner.age)
 		for cell: Vector2i in _cells_to_build(mouse):
 			var rect: Rect2 = Rect2(SimWorld.building_rect(placing, cell))
-			var tint: Color = Color(0.4, 1.0, 0.4) if world.can_place(placing, cell) else Color(1.0, 0.3, 0.25)
+			var tint: Color = Color(0.4, 1.0, 0.4) if can_build_at(cell) else Color(1.0, 0.3, 0.25)
 			draw_colored_polygon(Iso.outline(rect), Color(tint, 0.3))
 			draw_texture(texture, Iso.to_screen(rect.get_center()) - texture.get_size() * 0.5, Color(tint, 0.65))
 	if _marker_time > 0.0:

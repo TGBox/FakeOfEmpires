@@ -23,6 +23,8 @@ y_sort_enabled = true
 
 [node name="Missiles" type="Node2D" parent="WorldView"]
 
+[node name="Fog" type="Polygon2D" parent="WorldView"]
+
 [node name="StatusBars" type="Node2D" parent="WorldView"]
 
 [node name="PlayerInput" type="Node2D" parent="."]

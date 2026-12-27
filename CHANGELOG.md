@@ -1,8 +1,12 @@
 # Changelog
 
+## SemVer v0.25.0
+
+- 2026-12-27 (276626a): feat(view): cover unexplored and unseen land with fog of war
+
 ## SemVer v0.24.0
 
-- 2026-12-27 (1df6634): feat(assets): add artifact and ruins sprites
+- 2026-12-27 (156158a): feat(assets): add artifact and ruins sprites
 
 ## SemVer v0.23.0
 
