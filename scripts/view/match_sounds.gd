@@ -112,22 +112,22 @@ func _on_entity_died(entity: SimEntity) -> void:
 
 
 func _on_building_completed(building: SimBuilding) -> void:
-	if building.player == PlayerInput.PLAYER:
+	if building.player == PlayerInput.local_player:
 		AudioManager.play(&"build_done", -4.0)
 
 
 func _on_tech_completed(player: int, tech: StringName) -> void:
-	if player == PlayerInput.PLAYER:
+	if player == PlayerInput.local_player:
 		AudioManager.play(&"age_up" if tech in SimAi.AGE_TECHS else &"research_done", -3.0)
 
 
 func _on_notice(player: int, key: StringName) -> void:
-	if player == PlayerInput.PLAYER:
+	if player == PlayerInput.local_player:
 		AudioManager.play(&"alarm" if key == &"under_attack" else &"notice", -4.0)
 
 
 func _on_match_finished(team: int, _reason: StringName) -> void:
-	AudioManager.play(&"victory" if team == _world.players[PlayerInput.PLAYER].team else &"defeat")
+	AudioManager.play(&"victory" if team == _world.players[PlayerInput.local_player].team else &"defeat")
 
 
 # --- answers ----------------------------------------------------------------
@@ -136,7 +136,7 @@ func _on_selection_changed(input: PlayerInput) -> void:
 	if input.selection.is_empty():
 		return
 	var entity: SimEntity = _world.get_entity(input.selection[0])
-	if entity == null or entity.player != PlayerInput.PLAYER:
+	if entity == null or entity.player != PlayerInput.local_player:
 		return
 	if entity is SimBuilding:
 		AudioManager.play(BUILDING_SOUNDS.get(entity.kind, &"building"), -6.0)

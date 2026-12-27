@@ -8,7 +8,9 @@ signal selection_changed
 signal ordered(unit: SimUnit)
 
 const DRAG_THRESHOLD: float = 6.0
-const PLAYER: int = 0
+
+## Number of the player who sits at this computer.
+static var local_player: int = 0
 
 var view: WorldView
 var world: SimWorld
@@ -59,7 +61,7 @@ func _on_entity_removed(entity: SimEntity) -> void:
 func selected_units() -> Array[int]:
 	var result: Array[int] = []
 	for id: int in selection:
-		if world.units.has(id) and world.units[id].player == PLAYER:
+		if world.units.has(id) and world.units[id].player == local_player:
 			result.append(id)
 	return result
 
@@ -69,11 +71,11 @@ func selected_building() -> SimBuilding:
 	if selection.size() != 1 or not world.buildings.has(selection[0]):
 		return null
 	var building: SimBuilding = world.buildings[selection[0]]
-	return building if building.player == PLAYER else null
+	return building if building.player == local_player else null
 
 
 func begin_placing(kind: StringName) -> void:
-	if not selected_units().is_empty() and world.is_building_available(kind, PLAYER):
+	if not selected_units().is_empty() and world.is_building_available(kind, local_player):
 		placing = kind
 
 
@@ -84,7 +86,7 @@ func cancel_placing() -> void:
 
 func delete_selected() -> void:
 	# One at a time, like in the original.
-	if not selection.is_empty() and world.get_entity(selection[0]).player == PLAYER:
+	if not selection.is_empty() and world.get_entity(selection[0]).player == local_player:
 		_issue(&"delete", {"target": selection[0]})
 
 
@@ -113,7 +115,7 @@ func cancel_production() -> void:
 func select_next_idle_villager() -> void:
 	var idle: Array[int] = []
 	for unit: SimUnit in world.units.values():
-		if unit.player == PLAYER and unit.kind == GameData.VILLAGER and unit.is_idle():
+		if unit.player == local_player and unit.kind == GameData.VILLAGER and unit.is_idle():
 			idle.append(unit.id)
 	if idle.is_empty():
 		return
@@ -129,7 +131,7 @@ func select_next_idle_villager() -> void:
 
 func select_town_center() -> void:
 	for building: SimBuilding in world.buildings.values():
-		if building.kind == GameData.TOWN_CENTER and building.player == PLAYER:
+		if building.kind == GameData.TOWN_CENTER and building.player == local_player:
 			select([building.id])
 			camera.move_to(Iso.to_screen(building.center()))
 			return
@@ -137,8 +139,8 @@ func select_town_center() -> void:
 
 func _issue(type: StringName, data: Dictionary) -> void:
 	data["type"] = type
-	data["player"] = PLAYER
-	world.issue(data)
+	data["player"] = local_player
+	GameManager.issue(world, data)
 
 
 # --- input ------------------------------------------------------------------
@@ -188,7 +190,7 @@ func _handle_button(event: InputEventMouseButton) -> void:
 func _finish_selection(point: Vector2, is_adding: bool) -> void:
 	var picked: Array[int] = []
 	if point.distance_to(_drag_start) * camera.zoom.x > DRAG_THRESHOLD:
-		picked = view.units_in_rect(Rect2(_drag_start, point - _drag_start).abs(), PLAYER)
+		picked = view.units_in_rect(Rect2(_drag_start, point - _drag_start).abs(), local_player)
 	else:
 		var id: int = view.pick(point)
 		if id != 0:
@@ -208,11 +210,11 @@ func _finish_selection(point: Vector2, is_adding: bool) -> void:
 
 func _select_same_kind(point: Vector2) -> void:
 	var unit: SimUnit = world.units.get(view.pick(point))
-	if unit == null or unit.player != PLAYER:
+	if unit == null or unit.player != local_player:
 		return
 	var area: Vector2 = get_viewport_rect().size / camera.zoom
 	var result: Array[int] = []
-	for id: int in view.units_in_rect(Rect2(camera.position - area * 0.5, area), PLAYER):
+	for id: int in view.units_in_rect(Rect2(camera.position - area * 0.5, area), local_player):
 		if world.units[id].kind == unit.kind:
 			result.append(id)
 	select(result)
@@ -231,14 +233,14 @@ func _order(point: Vector2) -> void:
 	for id: int in ids:
 		var unit: SimUnit = world.units[id]
 		# Priests in an army follow it when they cannot convert the target.
-		var is_useless: bool = ids.size() > 1 and unit.kind == GameData.PRIEST and target != null and world.is_hostile(PLAYER, target.player) and not SimCombat.can_convert(world, unit, target)
+		var is_useless: bool = ids.size() > 1 and unit.kind == GameData.PRIEST and target != null and world.is_hostile(local_player, target.player) and not SimCombat.can_convert(world, unit, target)
 		if world.can_interact(unit, target) and not is_useless:
 			helpers.append(id)
 		else:
 			walkers.append(id)
 	if not helpers.is_empty():
 		_issue(&"interact", {"units": helpers, "target": target.id})
-	if not walkers.is_empty() and (helpers.is_empty() or target.player != PLAYER):
+	if not walkers.is_empty() and (helpers.is_empty() or target.player != local_player):
 		_issue(&"move", {"units": walkers, "position": Iso.to_tile(point)})
 
 
@@ -274,7 +276,7 @@ func _cells_to_build(point: Vector2) -> Array[Vector2i]:
 
 
 func can_build_at(cell: Vector2i) -> bool:
-	return world.can_place(placing, cell) and world.is_known_ground(PLAYER, placing, cell)
+	return world.can_place(placing, cell) and world.is_known_ground(local_player, placing, cell)
 
 
 func _placement_cell(point: Vector2) -> Vector2i:
@@ -307,7 +309,7 @@ func _draw() -> void:
 	if _is_dragging and mouse.distance_to(_drag_start) * camera.zoom.x > DRAG_THRESHOLD:
 		draw_rect(Rect2(_drag_start, mouse - _drag_start).abs(), Color.WHITE, false, 1.5 / camera.zoom.x)
 	if placing != &"":
-		var owner: SimPlayer = world.players[PLAYER]
+		var owner: SimPlayer = world.players[local_player]
 		var texture: Texture2D = WorldView.building_texture(owner.current_kind(placing), owner.age, owner.civ)
 		for cell: Vector2i in _cells_to_build(mouse):
 			var rect: Rect2 = Rect2(SimWorld.building_rect(placing, cell))

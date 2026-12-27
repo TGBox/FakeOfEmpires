@@ -45,4 +45,4 @@ static func _path(name: String, folder: String) -> String:
 ## Name for a new save, such as "2026-12-27 18-05-31 Bronzezeit".
 static func new_name(world: SimWorld) -> String:
 	var time: String = Time.get_datetime_string_from_system().replace("T", " ").replace(":", "-")
-	return "%s %s" % [time, Texts.AGES[world.players[0].age]]
+	return "%s %s" % [time, Texts.AGES[world.players[world.settings.person].age]]

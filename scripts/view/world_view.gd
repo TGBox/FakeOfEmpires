@@ -70,7 +70,7 @@ func setup(new_world: SimWorld) -> void:
 	world = new_world
 	Iso.ground = world.map
 	_build_terrain()
-	vision = world.players[PlayerInput.PLAYER].vision
+	vision = world.players[PlayerInput.local_player].vision
 	_build_fog()
 	for player: int in world.players.size():
 		var material: ShaderMaterial = null
@@ -216,7 +216,7 @@ func is_shown(id: int) -> bool:
 
 
 func _is_foreign(entity: SimEntity) -> bool:
-	return entity.player != PlayerInput.PLAYER
+	return entity.player != PlayerInput.local_player
 
 
 ## True when the person at the screen can currently see this spot on the map.
@@ -478,7 +478,7 @@ func _draw_ground_marks() -> void:
 		else:
 			continue
 		points.append(points[0])
-		var is_hostile: bool = entity.player >= 0 and world.is_hostile(PlayerInput.PLAYER, entity.player)
+		var is_hostile: bool = entity.player >= 0 and world.is_hostile(PlayerInput.local_player, entity.player)
 		_ground_marks.draw_polyline(points, Color(1.0, 0.35, 0.3) if is_hostile else Color.WHITE, 1.5)
 
 

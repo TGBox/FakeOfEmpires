@@ -20,6 +20,9 @@ func _ready() -> void:
 	if world == null:
 		world = MapGenerator.create_world(GameManager.settings)
 	_add_test_units()
+	GameManager.current_world = world
+	PlayerInput.local_player = world.settings.person
+	Texts.player_names = world.settings.names
 	if world.tick_count == 0:
 		world.update_vision(true)
 	_view.setup(world)
@@ -32,9 +35,13 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	if not GameManager.is_paused:
-		_accumulator += delta * GameManager.speed()
+		_accumulator += delta * GameManager.speed() * (NetworkManager.catch_up_speed() if NetworkManager.is_playing else 1.0)
 		var ticks: int = 0
 		while _accumulator >= SimWorld.TICK:
+			if NetworkManager.is_playing and not NetworkManager.prepare_tick(world):
+				# The next turn is still on its way.
+				_accumulator = SimWorld.TICK
+				break
 			_accumulator -= SimWorld.TICK
 			world.tick()
 			ticks += 1
@@ -47,10 +54,10 @@ func _process(delta: float) -> void:
 ## Looks at the first own building or unit.
 func _first_view() -> Vector2:
 	for building: SimBuilding in world.buildings.values():
-		if building.player == PlayerInput.PLAYER:
+		if building.player == PlayerInput.local_player:
 			return Iso.to_screen(building.center())
 	for unit: SimUnit in world.units.values():
-		if unit.player == PlayerInput.PLAYER:
+		if unit.player == PlayerInput.local_player:
 			return Iso.to_screen(unit.position)
 	return Iso.to_screen(Vector2.ONE * world.map.size * 0.5)
 
@@ -62,7 +69,7 @@ func _add_test_units() -> void:
 			continue
 		var origin: Vector2i = world.units.values()[0].cell()
 		var region: int = world.map.region_at(origin)
-		var missing: int = argument.trim_prefix("--units=").to_int() - world.players[PlayerInput.PLAYER].population
+		var missing: int = argument.trim_prefix("--units=").to_int() - world.players[PlayerInput.local_player].population
 		var radius: int = 1
 		while missing > 0 and radius < world.map.size:
 			for cell: Vector2i in SimMap.ring(Rect2i(origin, Vector2i.ONE), radius):

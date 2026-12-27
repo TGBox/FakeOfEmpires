@@ -1,8 +1,12 @@
 # Changelog
 
+## SemVer v0.48.0
+
+- 2026-12-27 (10fcfff): feat(network): add multiplayer with synchronised turns
+
 ## SemVer v0.47.0
 
-- 2026-12-27 (9a5d165): feat(sim): check commands and hand over players who leave
+- 2026-12-27 (3701ffc): feat(sim): check commands and hand over players who leave
 
 ## SemVer v0.46.0
 

@@ -39,7 +39,7 @@ func open(world: SimWorld) -> void:
 	for child: Node in _rows.get_children():
 		child.queue_free()
 	for player: int in world.players.size():
-		if player == PlayerInput.PLAYER or world.players[player].is_defeated:
+		if player == PlayerInput.local_player or world.players[player].is_defeated:
 			continue
 		var name: Label = Label.new()
 		name.text = Texts.player_name(player)
@@ -51,10 +51,10 @@ func open(world: SimWorld) -> void:
 			button.focus_mode = Control.FOCUS_NONE
 			button.pressed.connect(_send.bind(player, type))
 			_rows.add_child(button)
-	var has_fee: bool = not world.players[PlayerInput.PLAYER].has_coinage
+	var has_fee: bool = not world.players[PlayerInput.local_player].has_coinage
 	_fee.text = "Zusätzlich gehen 25 % als Gebühr verloren, bis du die Münzprägung kennst." if has_fee else "Mit der Münzprägung entfällt die Gebühr."
 	show()
 
 
 func _send(receiver: int, type: int) -> void:
-	_world.issue({"type": &"tribute", "player": PlayerInput.PLAYER, "receiver": receiver, "resource": type, "amount": AMOUNT})
+	GameManager.issue(_world, {"type": &"tribute", "player": PlayerInput.local_player, "receiver": receiver, "resource": type, "amount": AMOUNT})
