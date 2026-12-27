@@ -242,6 +242,7 @@ func _render_statics() -> void:
 		["buildings/academy", _academy, 0, Vector2i(256, 256)],
 		["buildings/siege_workshop", _siege_workshop, 0, Vector2i(256, 256)],
 		["buildings/wonder", _wonder, 0, Vector2i(384, 512)],
+		["buildings/ruins", _ruins, 0, Vector2i(192, 192)],
 		["buildings/small_wall", _wall, 0, Vector2i(96, 128)],
 		["buildings/medium_wall", _wall, 1, Vector2i(96, 128)],
 		["buildings/fortification", _wall, 2, Vector2i(96, 128)],
@@ -634,6 +635,19 @@ func _wonder(model: Node3D, _variant: int) -> void:
 		_banner(model, Vector3(corner.x * 2.1, 0.5, corner.y * 2.1), 1.1)
 
 
+func _ruins(model: Node3D, _variant: int) -> void:
+	var stone: Color = Color(0.72, 0.68, 0.58)
+	_block(model, Vector3(1.8, 0.1, 1.8), Vector3.ZERO, stone.darkened(0.2))
+	for index: int in 6:
+		var height: float = [0.95, 0.5, 0.8, 0.3, 0.65, 0.9][index]
+		var at: Vector3 = Vector3(-0.65 + (index % 3) * 0.65, 0.1, -0.6 if index < 3 else 0.55)
+		_add(model, _cone(0.1, 0.09, height, 9), _tint(stone), at + Vector3(0.0, height * 0.5, 0.0))
+	_block(model, Vector3(0.85, 0.12, 0.22), Vector3(-0.35, 0.95, -0.6), stone)
+	_add(model, _cone(0.1, 0.1, 0.7, 9), stone, Vector3(0.1, 0.2, 0.0), Vector3(90.0, 35.0, 0.0))
+	for index: int in 7:
+		_add(model, _box(Vector3.ONE * _rng.randf_range(0.08, 0.18)), _tint(stone), Vector3(_rng.randf_range(-0.8, 0.8), 0.14, _rng.randf_range(-0.8, 0.8)), Vector3(0.0, _rng.randf() * 90.0, 15.0))
+
+
 func _wall(model: Node3D, level: int) -> void:
 	var color: Color = [Color(0.62, 0.52, 0.38), Color(0.68, 0.64, 0.56), Color(0.76, 0.74, 0.7)][level]
 	var height: float = 0.55 + level * 0.16
@@ -802,6 +816,14 @@ func _unit_model(pivot: Node3D, kind: StringName, animation: StringName, phase: 
 		if RIDERS[kind].has("blanket"):
 			_add(body, _ball(0.2), TEAM, Vector3(0.0, 0.52, -0.05), Vector3.ZERO, Vector3(0.95, 0.95, 1.6))
 		_seat(body, Vector3(0.0, 0.42 + absf(gait) * 0.03, -0.03), RIDERS[kind], animation, phase)
+	elif kind == GameData.ARTIFACT:
+		_block(body, Vector3(0.5, 0.06, 0.6), Vector3(0.0, 0.18, 0.0), WOOD)
+		for side: float in [-1.0, 1.0]:
+			for z: float in [-0.2, 0.2]:
+				_wheel(body, Vector3(side * 0.28, 0.13, z), 0.13, phase if animation == &"walk" else 0.0)
+		_add(body, _cone(0.16, 0.22, 0.45, 10), Color(0.93, 0.74, 0.25), Vector3(0.0, 0.46, 0.0))
+		_add(body, _ball(0.13), Color(0.93, 0.74, 0.25), Vector3(0.0, 0.76, 0.02))
+		_add(body, _box(Vector3(0.36, 0.05, 0.05)), Color(0.2, 0.55, 0.75), Vector3(0.0, 0.62, 0.12))
 	elif kind == &"elephant":
 		_elephant(body, gait, animation == &"attack", phase)
 	elif kind == &"gazelle":
