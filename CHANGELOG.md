@@ -2,7 +2,8 @@
 
 ## SemVer v0.28.0
 
-- 2026-12-27 (a3a1a8d): feat(ui): save, load and leave matches and show the final score
+- 2026-12-27 (38fe549): test(core): run single test files by name
+- 2026-12-27 (5dd8b10): feat(ui): save, load and leave matches and show the final score
 
 ## SemVer v0.27.0
 
