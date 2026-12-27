@@ -1,8 +1,12 @@
 # Changelog
 
+## SemVer v0.27.0
+
+- 2026-12-27 (9c3affd): feat(ui): add start menu with match settings and saved games
+
 ## SemVer v0.26.0
 
-- 2026-12-27 (e2ad751): feat(sim): count points for military, economy and technology
+- 2026-12-27 (1e27772): feat(sim): count points for military, economy and technology
 
 ## SemVer v0.25.0
 

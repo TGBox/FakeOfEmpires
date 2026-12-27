@@ -1,0 +1,96 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/start_menu.gd" id="menu"]
+[ext_resource type="Script" path="res://scripts/ui/load_dialog.gd" id="load"]
+[ext_resource type="Theme" path="res://assets/materials/ui_theme.tres" id="theme"]
+[ext_resource type="Texture2D" path="res://assets/sprites/terrain/desert.png" id="ground"]
+[ext_resource type="Texture2D" path="res://assets/sprites/buildings/wonder.png" id="wonder"]
+[ext_resource type="Texture2D" path="res://assets/sprites/buildings/temple.png" id="temple"]
+[ext_resource type="Texture2D" path="res://assets/sprites/buildings/town_center_late.png" id="center"]
+
+[node name="StartMenu" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+theme = ExtResource("theme")
+script = ExtResource("menu")
+
+[node name="Ground" type="TextureRect" parent="."]
+modulate = Color(0.72, 0.66, 0.6, 1)
+texture_repeat = 2
+anchor_right = 1.0
+anchor_bottom = 1.0
+texture = ExtResource("ground")
+stretch_mode = 1
+
+[node name="Wonder" type="TextureRect" parent="."]
+anchor_top = 0.5
+anchor_bottom = 0.5
+offset_left = -20.0
+offset_top = -330.0
+offset_right = 364.0
+offset_bottom = 182.0
+texture = ExtResource("wonder")
+
+[node name="Temple" type="TextureRect" parent="."]
+anchor_left = 1.0
+anchor_top = 0.5
+anchor_right = 1.0
+anchor_bottom = 0.5
+offset_left = -300.0
+offset_top = -270.0
+offset_right = -44.0
+offset_bottom = -14.0
+texture = ExtResource("temple")
+
+[node name="Center" type="TextureRect" parent="."]
+anchor_left = 1.0
+anchor_top = 0.5
+anchor_right = 1.0
+anchor_bottom = 0.5
+offset_left = -340.0
+offset_top = -20.0
+offset_right = -84.0
+offset_bottom = 236.0
+texture = ExtResource("center")
+
+[node name="Panel" type="PanelContainer" parent="."]
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Box" type="VBoxContainer" parent="Panel"]
+theme_override_constants/separation = 14
+
+[node name="Title" type="Label" parent="Panel/Box"]
+theme_override_font_sizes/font_size = 36
+text = "FakeOfEmpires"
+horizontal_alignment = 1
+
+[node name="Form" type="GridContainer" parent="Panel/Box"]
+theme_override_constants/h_separation = 24
+theme_override_constants/v_separation = 8
+columns = 2
+
+[node name="Buttons" type="HBoxContainer" parent="Panel/Box"]
+theme_override_constants/separation = 12
+alignment = 1
+
+[node name="Start" type="Button" parent="Panel/Box/Buttons"]
+focus_mode = 0
+text = "Spiel starten"
+
+[node name="Load" type="Button" parent="Panel/Box/Buttons"]
+focus_mode = 0
+text = "Spiel laden"
+
+[node name="Quit" type="Button" parent="Panel/Box/Buttons"]
+focus_mode = 0
+text = "Beenden"
+
+[node name="LoadDialog" type="PanelContainer" parent="."]
+script = ExtResource("load")
