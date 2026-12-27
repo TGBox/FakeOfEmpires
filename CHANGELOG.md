@@ -1,8 +1,12 @@
 # Changelog
 
+## SemVer v0.50.1
+
+- 2026-12-27 (e5d66bf): feat: add long term fun
+
 ## SemVer v0.50.0
 
-- 2026-12-27 (d01466c): docs: describe campaigns, editor and multiplayer
+- 2026-12-27 (a1c5f23): docs: describe campaigns, editor and multiplayer
 - 2026-12-27 (0fbc9e8): feat: add the secret words of the original for solo matches
 
 ## SemVer v0.49.1
