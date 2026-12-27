@@ -1,22 +1,25 @@
 class_name SimUnit
 extends SimEntity
 
-enum Order { NONE, MOVE, GATHER, BUILD, DELIVER }
-enum Phase { IDLE, WALKING, WORKING, RETURNING }
+enum Order { NONE, MOVE, GATHER, BUILD, DELIVER, ATTACK, CONVERT, HEAL, BOARD, UNLOAD }
+enum Phase { IDLE, WALKING, WORKING, RETURNING, FIGHTING }
 
 const NO_CELL: Vector2i = Vector2i(-1, -1)
 
 var position: Vector2 = Vector2.ZERO
 var previous_position: Vector2 = Vector2.ZERO
 var facing: Vector2 = Vector2(1.0, 1.0)
+var layer: int = GameData.Layer.LAND
 
 var order: Order = Order.NONE
 var phase: Phase = Phase.IDLE
 var target_id: int = 0
-## Kind of resource being gathered, so a new source is found when one runs out.
+## Kind of source being gathered, so a new one is found when it runs out.
 var gather_kind: StringName = &""
 var last_source: Vector2i = NO_CELL
 
+## Kind of source the carried goods came from; decides where they can be stored.
+var carry_kind: StringName = &""
 var carry_type: int = -1
 var carry_amount: int = 0
 var work_progress: float = 0.0
@@ -28,6 +31,13 @@ var is_waiting_for_path: bool = false
 ## Tile next to the target that this unit has reserved for working.
 var slot: Vector2i = NO_CELL
 var retries: int = 0
+
+## Seconds until the next strike, shot or chant.
+var cooldown: float = 0.0
+var faith: float = 100.0
+var chants: int = 0
+## Units aboard a transport ship.
+var cargo: Array[SimUnit] = []
 
 
 func cell() -> Vector2i:
