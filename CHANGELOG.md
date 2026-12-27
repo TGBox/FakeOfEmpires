@@ -1,8 +1,12 @@
 # Changelog
 
+## SemVer v0.8.0
+
+- 2026-12-27 (06d6a32): feat(tools): render sprites for all units, buildings and technologies
+
 ## SemVer v0.7.0
 
-- 2026-12-27 (9cb08e7): test(sim): cover technologies, combat, priests and ships
+- 2026-12-27 (eb76521): test(sim): cover technologies, combat, priests and ships
 - 2026-12-27 (234bdd8): feat(map): add fish, animals and the practice match
 
 ## SemVer v0.6.0
