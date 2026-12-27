@@ -1,87 +1,114 @@
 class_name MapGenerator
 extends RefCounted
 
-## Creates a random map with a fair starting area. The same seed always gives
+## Creates a random map with fair starting areas. The same settings always give
 ## the same map.
 
-const DEFAULT_SIZE: int = 96
 const START_CLEARING: int = 11
 const VILLAGE_CLEARING: int = 5
+const RELIC_COUNT: int = 4
+## Eight directions on a circle, written out because trigonometry may differ
+## between computers.
+const CIRCLE: Array[Vector2] = [
+	Vector2(1.0, 0.0), Vector2(0.7071, 0.7071), Vector2(0.0, 1.0), Vector2(-0.7071, 0.7071),
+	Vector2(-1.0, 0.0), Vector2(-0.7071, -0.7071), Vector2(0.0, -1.0), Vector2(0.7071, -0.7071),
+]
 
-enum Mode { NORMAL, NOMAD, PRACTICE }
 
-
-static func create_world(map_seed: int, size: int = DEFAULT_SIZE, mode: Mode = Mode.NORMAL) -> SimWorld:
-	var world: SimWorld = SimWorld.new(size, 2 if mode == Mode.PRACTICE else 1)
-	world.rng.seed = map_seed
+static func create_world(settings: MatchSettings) -> SimWorld:
+	var size: int = settings.map_size
+	var world: SimWorld = SimWorld.new(size, settings.teams.size())
+	world.settings = settings
+	world.rng.seed = settings.map_seed
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
-	rng.seed = map_seed
-	var start: Vector2i = Vector2i(
-		rng.randi_range(size / 4, size * 3 / 4),
-		rng.randi_range(size / 4, size * 3 / 4)
-	)
-	_paint_terrain(world, start, map_seed)
-	_place_start_resources(world, start, rng)
-	if mode == Mode.PRACTICE:
-		_place_enemy_camp(world, start)
-	_place_forests(world, start, rng, map_seed)
+	rng.seed = settings.map_seed
+	var starts: Array[Vector2i] = _choose_starts(settings, rng)
+	_paint_terrain(world, starts, settings)
+	for index: int in range(1, starts.size()):
+		if world.map.region_at(starts[index]) != world.map.region_at(starts[index - 1]):
+			_build_land_bridge(world, starts[index - 1], starts[index])
+	for start: Vector2i in starts:
+		_place_start_resources(world, start, rng)
+	if not settings.is_nomad:
+		for player: int in starts.size():
+			world.add_building(GameData.TOWN_CENTER, player, starts[player] - Vector2i.ONE, true)
+	_place_relics(world, starts, rng)
+	_place_forests(world, starts, rng, settings.map_seed)
+	for index: int in range(1, starts.size()):
+		if world.map.region_at(_ground_near(world, starts[index])) != world.map.region_at(_ground_near(world, starts[index - 1])):
+			_clear_path(world, starts[index - 1], starts[index])
 	for _index: int in size / 12:
 		_place_cluster(world, GameData.GOLD_MINE, _random_cell(rng, size), rng.randi_range(4, 7), rng)
 		_place_cluster(world, GameData.STONE_MINE, _random_cell(rng, size), rng.randi_range(4, 7), rng)
 		_place_cluster(world, GameData.BERRIES, _random_cell(rng, size), rng.randi_range(5, 8), rng)
 	_place_fish(world, rng)
-	world.players[0].stock = GameData.START_STOCK.duplicate()
-	if mode == Mode.NOMAD:
-		# The settlers bring exactly the wood for their first town center.
-		world.players[0].stock[GameData.Res.WOOD] += GameData.BUILDINGS[GameData.TOWN_CENTER]["cost"][GameData.Res.WOOD]
-	else:
-		world.add_building(GameData.TOWN_CENTER, 0, start - Vector2i.ONE, true)
-	for index: int in GameData.START_VILLAGERS:
-		var cell: Vector2i = world.map.nearest_walkable(start + Vector2i(index - 1, 3))
-		world.add_unit(GameData.VILLAGER, 0, Vector2(cell) + Vector2(0.5, 0.5))
-	_place_animals(world, start, rng)
-	if mode == Mode.PRACTICE:
-		_prepare_practice(world, start)
+	for player: int in starts.size():
+		_equip_player(world, player, starts[player])
+	_place_animals(world, starts, rng)
 	return world
 
 
-## Practice matches start in the Bronze Age with a small army and full stores.
-static func _prepare_practice(world: SimWorld, start: Vector2i) -> void:
-	for player: int in 2:
-		for tech: StringName in [&"tool_age", &"bronze_age", &"axe", &"shortsword", &"watch_tower_tech"]:
-			world.complete_tech(player, tech)
-	world.players[0].stock = [2000, 2000, 1000, 1500]
-	for corner: Vector2i in [Vector2i(-6, -5), Vector2i(-3, -6), Vector2i(3, -6), Vector2i(-7, -2)]:
-		if world.can_place(GameData.HOUSE, start + corner):
-			world.add_building(GameData.HOUSE, 0, start + corner, true)
-	var kinds: Array[StringName] = [&"axeman", &"axeman", &"axeman", &"axeman", &"short_swordsman", &"short_swordsman", &"bowman", &"bowman", &"bowman", &"priest"]
-	for index: int in kinds.size():
-		var cell: Vector2i = world.map.nearest_walkable(start + Vector2i(index % 5 - 2, 4 + index / 5))
-		world.add_unit(kinds[index], 0, Vector2(cell) + Vector2(0.5, 0.5))
+static func _ground_near(world: SimWorld, start: Vector2i) -> Vector2i:
+	return world.map.nearest_walkable(start + Vector2i(0, 3))
 
 
-## A small village whose people only defend themselves.
-static func _place_enemy_camp(world: SimWorld, start: Vector2i) -> void:
-	var region: int = world.map.region_at(start)
-	var best: Vector2i = Vector2i(-1, -1)
-	for y: int in range(8, world.map.size - 8, 2):
-		for x: int in range(8, world.map.size - 8, 2):
-			var cell: Vector2i = Vector2i(x, y)
-			if world.map.region_at(cell) != region or not world.map.is_free(Rect2i(cell, Vector2i.ONE).grow(5)):
-				continue
-			var error: int = absi((cell - start).length_squared() - 30 * 30)
-			if best.x < 0 or error < absi((best - start).length_squared() - 30 * 30):
-				best = cell
-	if best.x < 0:
+## Spreads the players evenly around the middle of the map.
+static func _choose_starts(settings: MatchSettings, rng: RandomNumberGenerator) -> Array[Vector2i]:
+	var result: Array[Vector2i] = []
+	var count: int = settings.teams.size()
+	var turn: int = rng.randi_range(0, 7)
+	var radius: float = settings.map_size * 0.36
+	for index: int in count:
+		var direction: Vector2 = CIRCLE[(turn + index * 8 / count) % 8]
+		var spot: Vector2 = Vector2.ONE * settings.map_size * 0.5 + direction * radius
+		if count == 1:
+			spot = Vector2(rng.randf_range(0.25, 0.75), rng.randf_range(0.25, 0.75)) * settings.map_size
+		spot += Vector2(rng.randf_range(-2.0, 2.0), rng.randf_range(-2.0, 2.0))
+		result.append(Vector2i(spot).clamp(Vector2i.ONE * 11, Vector2i.ONE * (settings.map_size - 12)))
+	return result
+
+
+static func _equip_player(world: SimWorld, player: int, start: Vector2i) -> void:
+	var settings: MatchSettings = world.settings
+	var owner: SimPlayer = world.players[player]
+	owner.team = settings.teams[player]
+	owner.stock.assign(MatchSettings.STOCKS[settings.stock])
+	owner.is_computer = player > 0
+	if not owner.is_computer:
+		owner.vision = SimVision.new()
+		owner.vision.setup(world.map.size, settings.is_map_revealed)
+	if settings.is_nomad:
+		# The settlers bring exactly the wood for their first town center.
+		owner.stock[GameData.Res.WOOD] += GameData.BUILDINGS[GameData.TOWN_CENTER]["cost"][GameData.Res.WOOD]
+	for tech: StringName in [&"tool_age", &"bronze_age", &"iron_age"].slice(0, settings.start_age):
+		world.complete_tech(player, tech)
+	for index: int in GameData.START_VILLAGERS:
+		var cell: Vector2i = world.map.nearest_walkable(start + Vector2i(index - 1, 3))
+		world.add_unit(GameData.VILLAGER, player, Vector2(cell) + Vector2(0.5, 0.5))
+	if owner.is_computer:
+		var ai: SimAi = SimAi.new()
+		ai.setup(world, player, settings.difficulty, Vector2(start) + Vector2(0.5, 0.5))
+		world.ais.append(ai)
+
+
+## Artifacts and ruins lie well away from all villages.
+static func _place_relics(world: SimWorld, starts: Array[Vector2i], rng: RandomNumberGenerator) -> void:
+	if starts.size() < 2 or world.settings.victory != MatchSettings.Victory.STANDARD:
 		return
-	world.add_building(GameData.TOWN_CENTER, 1, best + Vector2i(-1, -1), true)
-	world.add_building(&"barracks", 1, best + Vector2i(-5, -1), true)
-	world.add_building(GameData.HOUSE, 1, best + Vector2i(3, -3), true)
-	world.add_building(GameData.HOUSE, 1, best + Vector2i(3, 0), true)
-	world.add_building(&"watch_tower", 1, best + Vector2i(0, 4), true)
-	for index: int in 9:
-		var kind: StringName = [&"clubman", &"clubman", &"bowman"][index % 3]
-		world.add_unit(kind, 1, Vector2(best) + Vector2(index % 5 - 1.5, 3.0 + index / 5 * 0.6))
+	var region: int = world.map.region_at(starts[0] + Vector2i(0, 3))
+	var placed: int = 0
+	for _attempt: int in 400:
+		var cell: Vector2i = _random_cell(rng, world.map.size)
+		var is_near_start: bool = starts.any(func(start: Vector2i) -> bool: return (cell - start).length_squared() < 16 * 16)
+		if is_near_start or world.map.region_at(cell) != region or not world.map.is_free(Rect2i(cell, Vector2i.ONE * 2)):
+			continue
+		if placed % 2 == 0:
+			world.add_unit(GameData.ARTIFACT, GameData.NATURE, Vector2(cell) + Vector2(0.5, 0.5))
+		else:
+			world.add_building(GameData.RUINS, GameData.NATURE, cell, true)
+		placed += 1
+		if placed >= RELIC_COUNT * 2:
+			return
 
 
 static func _place_fish(world: SimWorld, rng: RandomNumberGenerator) -> void:
@@ -92,13 +119,14 @@ static func _place_fish(world: SimWorld, rng: RandomNumberGenerator) -> void:
 
 
 ## Gazelles graze near every start; dangerous animals keep their distance.
-static func _place_animals(world: SimWorld, start: Vector2i, rng: RandomNumberGenerator) -> void:
-	var region: int = world.map.region_at(start + Vector2i(0, 3))
-	var near: Vector2i = start + [Vector2i(9, 4), Vector2i(-9, 4), Vector2i(4, -9), Vector2i(-4, 9)][rng.randi_range(0, 3)]
-	_place_herd(world, &"gazelle", near, 5, region, rng)
+static func _place_animals(world: SimWorld, starts: Array[Vector2i], rng: RandomNumberGenerator) -> void:
+	var region: int = world.map.region_at(_ground_near(world, starts[0]))
+	var direction: Vector2i = [Vector2i(9, 4), Vector2i(-9, 4), Vector2i(4, -9), Vector2i(-4, 9)][rng.randi_range(0, 3)]
+	for start: Vector2i in starts:
+		_place_herd(world, &"gazelle", start + direction, 5, region, rng)
 	for kind: StringName in [&"gazelle", &"gazelle", &"gazelle", &"elephant", &"elephant", &"lion", &"lion", &"lion", &"alligator", &"alligator"]:
 		var spot: Vector2i = _random_cell(rng, world.map.size)
-		if (spot - start).length_squared() < 18 * 18:
+		if starts.any(func(start: Vector2i) -> bool: return (spot - start).length_squared() < 16 * 16):
 			continue
 		var count: int = {&"gazelle": 5, &"elephant": 2, &"lion": 1, &"alligator": 1}[kind]
 		if kind == &"alligator" and not _is_near_water(world, spot):
@@ -121,20 +149,49 @@ static func _random_cell(rng: RandomNumberGenerator, size: int) -> Vector2i:
 	return Vector2i(rng.randi_range(3, size - 4), rng.randi_range(3, size - 4))
 
 
-static func _paint_terrain(world: SimWorld, start: Vector2i, map_seed: int) -> void:
-	var height: FastNoiseLite = _noise(map_seed, 0.022)
-	var dryness: FastNoiseLite = _noise(map_seed + 1, 0.035)
+static func _paint_terrain(world: SimWorld, starts: Array[Vector2i], settings: MatchSettings) -> void:
+	var height: FastNoiseLite = _noise(settings.map_seed, 0.022)
+	var dryness: FastNoiseLite = _noise(settings.map_seed + 1, 0.035)
+	var middle: Vector2 = Vector2.ONE * world.map.size * 0.5
+	var dry_from: float = 0.16
+	if settings.map_type == MatchSettings.MapType.DESERT:
+		dry_from = -0.1
 	for y: int in world.map.size:
 		for x: int in world.map.size:
 			var cell: Vector2i = Vector2i(x, y)
-			var level: float = height.get_noise_2d(x, y)
-			var is_near_start: bool = (cell - start).length_squared() < (START_CLEARING + 4) * (START_CLEARING + 4)
+			# 0 in the middle, 1 at the nearest border.
+			var outwards: float = maxf(absf(x - middle.x), absf(y - middle.y)) / middle.x
+			var level: float = height.get_noise_2d(x, y) + 0.3
+			match settings.map_type:
+				MatchSettings.MapType.INLAND:
+					level += 0.14
+				MatchSettings.MapType.DESERT:
+					level += 0.4
+				MatchSettings.MapType.CONTINENTAL:
+					level += 0.2 - maxf(0.0, outwards - 0.8) * 4.0
+				MatchSettings.MapType.MEDITERRANEAN:
+					level += minf(0.25, Vector2(cell).distance_to(middle) / middle.x * 1.6 - 0.75)
+			var is_near_start: bool = false
+			for start: Vector2i in starts:
+				is_near_start = is_near_start or (cell - start).length_squared() < (START_CLEARING + 1) * (START_CLEARING + 1)
 			var type: int = SimMap.Terrain.GRASS
-			if level < -0.3 and not is_near_start:
+			if level < 0.0 and not is_near_start:
 				type = SimMap.Terrain.WATER
-			elif level < -0.24 or dryness.get_noise_2d(x, y) > 0.16:
+			elif level < 0.06 or dryness.get_noise_2d(x, y) > dry_from:
 				type = SimMap.Terrain.DESERT
 			world.map.set_terrain(cell, type)
+
+
+## Lays a strip of land so that armies can reach each other.
+static func _build_land_bridge(world: SimWorld, from: Vector2i, to: Vector2i) -> void:
+	var steps: int = int((to - from).length()) * 2
+	for step: int in steps:
+		var center: Vector2i = Vector2i(Vector2(from).lerp(Vector2(to), float(step) / steps).round())
+		for y: int in range(-2, 3):
+			for x: int in range(-2, 3):
+				var cell: Vector2i = center + Vector2i(x, y)
+				if world.map.in_bounds(cell) and world.map.terrain_at(cell) == SimMap.Terrain.WATER:
+					world.map.set_terrain(cell, SimMap.Terrain.DESERT)
 
 
 static func _noise(noise_seed: int, frequency: float) -> FastNoiseLite:
@@ -192,12 +249,12 @@ static func _place_cluster(world: SimWorld, kind: StringName, center: Vector2i, 
 			cell = center
 
 
-static func _place_forests(world: SimWorld, start: Vector2i, rng: RandomNumberGenerator, map_seed: int) -> void:
+static func _place_forests(world: SimWorld, starts: Array[Vector2i], rng: RandomNumberGenerator, map_seed: int) -> void:
 	var density: FastNoiseLite = _noise(map_seed + 2, 0.06)
 	for y: int in world.map.size:
 		for x: int in world.map.size:
 			var cell: Vector2i = Vector2i(x, y)
-			if (cell - start).length_squared() < START_CLEARING * START_CLEARING or not world.map.is_walkable(cell):
+			if not world.map.is_walkable(cell) or starts.any(func(start: Vector2i) -> bool: return (cell - start).length_squared() < START_CLEARING * START_CLEARING):
 				continue
 			var value: float = density.get_noise_2d(x, y)
 			if (value > 0.17 and rng.randf() < 0.88 or rng.randf() < 0.012) and _may_grow_tree(world, cell):

@@ -1,8 +1,12 @@
 # Changelog
 
+## SemVer v0.22.0
+
+- 2026-12-27 (6f461fa): feat(map): place up to eight players on five kinds of maps
+
 ## SemVer v0.21.0
 
-- 2026-12-27 (7e45866): feat(ai): add computer players with five difficulty levels
+- 2026-12-27 (2a847e8): feat(ai): add computer players with five difficulty levels
 
 ## SemVer v0.20.0
 
