@@ -1,8 +1,12 @@
 # Changelog
 
+## SemVer v0.5.0
+
+- 2026-12-27 (b5cabb6): feat(sim): add combat, missiles, priests and hunting
+
 ## SemVer v0.4.0
 
-- 2026-12-27 (d4c8524): feat(sim): add water layer and passable tiles to the map
+- 2026-12-27 (a44c584): feat(sim): add water layer and passable tiles to the map
 
 ## SemVer v0.3.0
 
