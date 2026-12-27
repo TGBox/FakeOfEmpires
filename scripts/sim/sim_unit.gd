@@ -1,7 +1,7 @@
 class_name SimUnit
 extends SimEntity
 
-enum Order { NONE, MOVE, GATHER, BUILD, DELIVER, ATTACK, CONVERT, HEAL, BOARD, UNLOAD }
+enum Order { NONE, MOVE, GATHER, BUILD, DELIVER, ATTACK, CONVERT, HEAL, BOARD, UNLOAD, TRADE }
 enum Phase { IDLE, WALKING, WORKING, RETURNING, FIGHTING }
 
 const NO_CELL: Vector2i = Vector2i(-1, -1)
@@ -31,6 +31,13 @@ var is_waiting_for_path: bool = false
 ## Tile next to the target that this unit has reserved for working.
 var slot: Vector2i = NO_CELL
 var retries: int = 0
+## Stands its ground: fights only what is within reach and never follows.
+var is_holding: bool = false
+
+## Docks of a trade route and the resource that is sold.
+var trade_home: int = 0
+var trade_goal: int = 0
+var trade_type: int = GameData.Res.WOOD
 
 ## Seconds until the next strike, shot or chant.
 var cooldown: float = 0.0

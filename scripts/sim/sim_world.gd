@@ -251,7 +251,7 @@ func is_known_ground(player: int, kind: StringName, cell: Vector2i) -> bool:
 func is_building_available(kind: StringName, player: int) -> bool:
 	var data: Dictionary = GameData.BUILDINGS[kind].merged(GameData.BUILDING_DEFAULTS)
 	var owner: SimPlayer = players[player]
-	if owner.age < data["age"] or (data["requires"] != &"" and not owner.techs.has(data["requires"])):
+	if owner.missing.has(kind) or owner.age < data["age"] or (data["requires"] != &"" and not owner.techs.has(data["requires"])):
 		return false
 	if kind == GameData.TOWN_CENTER:
 		return not has_building(kind, player, false) or has_building(&"government_center", player)
@@ -261,7 +261,7 @@ func is_building_available(kind: StringName, player: int) -> bool:
 func is_unit_available(kind: StringName, player: int) -> bool:
 	var data: Dictionary = GameData.UNITS[kind].merged(GameData.UNIT_DEFAULTS)
 	var owner: SimPlayer = players[player]
-	return owner.age >= data["age"] and (data["requires"] == &"" or owner.techs.has(data["requires"]))
+	return not owner.missing.has(kind) and owner.age >= data["age"] and (data["requires"] == &"" or owner.techs.has(data["requires"]))
 
 
 ## True when a technology belongs to the current age and is not known yet, even
@@ -269,7 +269,7 @@ func is_unit_available(kind: StringName, player: int) -> bool:
 func is_tech_visible(tech: StringName, player: int) -> bool:
 	var data: Dictionary = GameData.TECHS[tech]
 	var owner: SimPlayer = players[player]
-	if owner.techs.has(tech) or owner.researching.has(tech):
+	if owner.missing.has(tech) or owner.techs.has(tech) or owner.researching.has(tech):
 		return false
 	if data["effects"].size() > 0 and data["effects"][0].has("advance"):
 		return owner.age == data["age"]
@@ -329,6 +329,16 @@ func _execute(command: Dictionary) -> void:
 		&"stop":
 			for unit: SimUnit in _owned_units(command):
 				stop(unit)
+		&"hold":
+			for unit: SimUnit in _owned_units(command):
+				stop(unit)
+				unit.is_holding = true
+		&"goods":
+			for unit: SimUnit in _owned_units(command):
+				if command["resource"] in [GameData.Res.FOOD, GameData.Res.WOOD, GameData.Res.STONE]:
+					unit.trade_type = command["resource"]
+		&"tribute":
+			SimTrade.pay_tribute(self, player, command["receiver"], command["resource"], command["amount"])
 		&"train":
 			_command_train(player, command["building"], command["kind"])
 		&"research":
@@ -348,6 +358,7 @@ func _owned_units(command: Dictionary) -> Array[SimUnit]:
 	for id: int in command["units"]:
 		var unit: SimUnit = units.get(id)
 		if unit != null and unit.player == command["player"]:
+			unit.is_holding = unit.is_holding and command["type"] == &"goods"
 			result.append(unit)
 	return result
 
@@ -398,6 +409,8 @@ func can_interact(unit: SimUnit, target: SimEntity) -> bool:
 		return is_villager or (target.kind == GameData.FISH and has_tag(unit, &"fisher"))
 	if target.kind in GameData.RELICS:
 		return false
+	if SimTrade.can_trade(self, unit, target):
+		return true
 	if target.player != unit.player and not is_hostile(unit.player, target.player):
 		return unit.kind == GameData.PRIEST and target is SimUnit
 	if target.player != unit.player:
@@ -422,6 +435,8 @@ func _order_interact(unit: SimUnit, target_id: int) -> void:
 		return
 	if target is SimResource:
 		_order_gather(unit, target)
+	elif SimTrade.can_trade(self, unit, target):
+		SimTrade.order(self, unit, target)
 	elif not is_hostile(unit.player, target.player):
 		_order_help(unit, target)
 	elif unit.kind == GameData.PRIEST:
@@ -680,7 +695,7 @@ func _on_arrived(unit: SimUnit) -> void:
 			stop(unit)
 		SimUnit.Order.UNLOAD:
 			_unload(unit)
-		SimUnit.Order.GATHER, SimUnit.Order.DELIVER, SimUnit.Order.BUILD:
+		SimUnit.Order.GATHER, SimUnit.Order.DELIVER, SimUnit.Order.BUILD, SimUnit.Order.TRADE:
 			var target: SimEntity = get_entity(unit.target_id)
 			if target == null:
 				_target_lost(unit)
@@ -698,7 +713,9 @@ func _on_arrived(unit: SimUnit) -> void:
 			unit.facing = Vector2(rect.position) + Vector2(rect.size) * 0.5 - unit.position
 			if unit.facing.length_squared() < 0.05:
 				unit.facing = Vector2(1.0, 1.0)
-			if unit.phase == SimUnit.Phase.RETURNING:
+			if unit.order == SimUnit.Order.TRADE:
+				SimTrade.arrive(self, unit)
+			elif unit.phase == SimUnit.Phase.RETURNING:
 				_deposit(unit)
 			else:
 				unit.phase = SimUnit.Phase.WORKING
@@ -725,6 +742,8 @@ func _work(unit: SimUnit) -> void:
 		return
 	var type: int = GameData.Res.FOOD if farm != null else GameData.RESOURCES[source.kind]["type"]
 	var rate: float = GameData.FARM_RATE if farm != null else GameData.RESOURCES[source.kind]["rate"]
+	if target.kind == GameData.CARCASS:
+		rate *= owner_of(unit).hunt_rate
 	if unit.carry_kind != target.kind:
 		if unit.carry_type != type:
 			# As in the original, switching to another resource drops the old load.

@@ -46,6 +46,9 @@ static func approach(world: SimWorld, unit: SimUnit, target: SimEntity, reach: f
 		if direction.length_squared() > 0.0001:
 			unit.facing = direction
 		return true
+	if unit.is_holding:
+		world.stop(unit)
+		return false
 	var goal: Vector2 = aim_point(target, unit.position)
 	if unit.phase != SimUnit.Phase.WALKING or unit.destination.distance_to(goal) > maxf(0.6, gap * 0.2):
 		world.walk_to(unit, goal)
@@ -71,9 +74,16 @@ static func look_for_enemies(world: SimWorld, unit: SimUnit) -> void:
 	var stats: Dictionary = world.stats_of(unit)
 	if stats["attack"] <= 0:
 		return
-	var enemy: SimEntity = nearest_enemy(world, unit, unit.position, maxf(stats["los"], stats["range"]), stats["min_range"])
+	var enemy: SimEntity = nearest_enemy(world, unit, unit.position, search_radius(unit, stats), stats["min_range"])
 	if enemy != null:
 		world.order_attack(unit, enemy.id)
+
+
+## Units that stand their ground ignore everything out of reach.
+static func search_radius(unit: SimUnit, stats: Dictionary) -> float:
+	if unit.is_holding:
+		return maxf(stats["range"], MELEE_REACH + 0.1)
+	return maxf(stats["los"], stats["range"])
 
 
 static func nearest_enemy(world: SimWorld, seeker: SimEntity, from: Vector2, reach: float, min_range: float) -> SimEntity:
@@ -108,7 +118,7 @@ static func update_attack(world: SimWorld, unit: SimUnit) -> void:
 		world.stop(unit)
 		if unit.player >= 0 and unit.kind != GameData.VILLAGER:
 			var stats: Dictionary = world.stats_of(unit)
-			var next: SimEntity = nearest_enemy(world, unit, unit.position, maxf(stats["los"], stats["range"]), stats["min_range"])
+			var next: SimEntity = nearest_enemy(world, unit, unit.position, search_radius(unit, stats), stats["min_range"])
 			if next != null:
 				world.order_attack(unit, next.id)
 		return

@@ -1,8 +1,12 @@
 # Changelog
 
+## SemVer v0.30.0
+
+- 2026-12-27 (4442329): feat(sim): add trade ships, tributes and standing ground
+
 ## SemVer v0.29.0
 
-- 2026-12-27 (3352c72): feat(sim): add twelve civilizations with bonuses and missing technologies
+- 2026-12-27 (d886ab7): feat(sim): add twelve civilizations with bonuses and missing technologies
 
 ## SemVer v0.28.0
 

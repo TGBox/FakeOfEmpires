@@ -89,11 +89,13 @@ const UNITS: Dictionary = {
 	&"fishing_ship": {"cost": [0, 50, 0, 0], "hp": 75, "speed": 2.1, "train_time": 20.0, "carry": 20, "layer": Layer.WATER, "tags": [&"ship", &"fisher"]},
 	&"light_transport": {"cost": [0, 150, 0, 0], "hp": 150, "speed": 1.45, "train_time": 38.0, "capacity": 5, "age": Age.TOOL, "layer": Layer.WATER, "tags": [&"ship", &"transport"]},
 	&"heavy_transport": {"cost": [0, 150, 0, 0], "hp": 200, "speed": 1.8, "train_time": 38.0, "capacity": 10, "layer": Layer.WATER, "tags": [&"ship", &"transport"]},
-	&"scout_ship": {"cost": [0, 135, 0, 0], "hp": 120, "attack": 5, "reload": 1.4, "range": 5.0, "speed": 1.8, "los": 7.0, "missile": &"arrow", "age": Age.TOOL, "layer": Layer.WATER, "tags": [&"ship", &"missile"]},
-	&"war_galley": {"cost": [0, 135, 0, 0], "hp": 160, "attack": 8, "range": 6.0, "speed": 1.8, "los": 8.0, "missile": &"arrow", "layer": Layer.WATER, "tags": [&"ship", &"missile"]},
-	&"trireme": {"cost": [0, 135, 0, 0], "hp": 200, "attack": 12, "reload": 2.0, "range": 7.0, "speed": 1.8, "los": 9.0, "missile": &"bolt", "layer": Layer.WATER, "tags": [&"ship", &"missile"]},
-	&"catapult_trireme": {"cost": [0, 135, 0, 75], "hp": 120, "attack": 35, "reload": 5.0, "range": 9.0, "speed": 1.4, "train_time": 45.0, "los": 11.0, "missile": &"stone", "area": 0.5, "age": Age.IRON, "requires": &"catapult_trireme_tech", "layer": Layer.WATER, "tags": [&"ship", &"siege"]},
-	&"juggernaut": {"cost": [0, 135, 0, 75], "hp": 200, "attack": 35, "reload": 5.0, "range": 10.0, "speed": 1.4, "train_time": 45.0, "los": 12.0, "missile": &"stone", "area": 1.0, "layer": Layer.WATER, "tags": [&"ship", &"siege"]},
+	&"trade_boat": {"cost": [0, 100, 0, 0], "hp": 200, "speed": 1.45, "train_time": 25.0, "carry": 20, "layer": Layer.WATER, "tags": [&"ship", &"trader"]},
+	&"merchant_ship": {"cost": [0, 100, 0, 0], "hp": 250, "speed": 1.8, "train_time": 25.0, "carry": 20, "layer": Layer.WATER, "tags": [&"ship", &"trader"]},
+	&"scout_ship": {"cost": [0, 135, 0, 0], "hp": 120, "attack": 5, "reload": 1.4, "range": 5.0, "speed": 1.8, "los": 7.0, "missile": &"arrow", "age": Age.TOOL, "layer": Layer.WATER, "tags": [&"ship", &"warship", &"missile"]},
+	&"war_galley": {"cost": [0, 135, 0, 0], "hp": 160, "attack": 8, "range": 6.0, "speed": 1.8, "los": 8.0, "missile": &"arrow", "layer": Layer.WATER, "tags": [&"ship", &"warship", &"missile"]},
+	&"trireme": {"cost": [0, 135, 0, 0], "hp": 200, "attack": 12, "reload": 2.0, "range": 7.0, "speed": 1.8, "los": 9.0, "missile": &"bolt", "layer": Layer.WATER, "tags": [&"ship", &"warship", &"missile"]},
+	&"catapult_trireme": {"cost": [0, 135, 0, 75], "hp": 120, "attack": 35, "reload": 5.0, "range": 9.0, "speed": 1.4, "train_time": 45.0, "los": 11.0, "missile": &"stone", "area": 0.5, "age": Age.IRON, "requires": &"catapult_trireme_tech", "layer": Layer.WATER, "tags": [&"ship", &"warship", &"siege"]},
+	&"juggernaut": {"cost": [0, 135, 0, 75], "hp": 200, "attack": 35, "reload": 5.0, "range": 10.0, "speed": 1.4, "train_time": 45.0, "los": 12.0, "missile": &"stone", "area": 1.0, "layer": Layer.WATER, "tags": [&"ship", &"warship", &"siege"]},
 	# Neither can be hurt; whoever stands beside them owns them.
 	&"artifact": {"hp": 1, "speed": 0.8, "los": 2.0, "tags": [&"relic"]},
 	# Animals: attack values and speeds are approx., food and hits to kill are not.
@@ -105,6 +107,12 @@ const UNITS: Dictionary = {
 
 ## Spears used by hunting villagers (range approx.).
 const HUNTING: Dictionary = {"attack": 4, "range": 3.0, "reload": 1.5, "missile": &"spear"}
+## Gold for one load of traded goods grows with the length of the trip (approx.).
+const TRADE_LOAD: int = 20
+const TRADE_GOLD_PER_TILE: float = 0.75
+const TRADE_GOLD_LIMITS: Vector2i = Vector2i(6, 75)
+## Share of a tribute that gets lost without coinage.
+const TRIBUTE_FEE: float = 0.25
 const HUNT_RATE: float = 0.4725
 const FARM_FOOD: int = 250
 const FARM_RATE: float = 0.45
@@ -124,7 +132,7 @@ const BUILDINGS: Dictionary = {
 	&"granary": {"cost": [0, 120, 0, 0], "accepts": [BERRIES, FARM]},
 	&"storage_pit": {"cost": [0, 120, 0, 0], "accepts": [TREE, STONE_MINE, GOLD_MINE, FISH, CARCASS]},
 	&"barracks": {"cost": [0, 125, 0, 0], "trains": [&"clubman", &"short_swordsman"]},
-	&"dock": {"cost": [0, 100, 0, 0], "build_time": 50.0, "accepts": [FISH], "trains": [&"fishing_boat", &"light_transport", &"scout_ship", &"catapult_trireme"]},
+	&"dock": {"cost": [0, 100, 0, 0], "build_time": 50.0, "accepts": [FISH], "trains": [&"fishing_boat", &"trade_boat", &"light_transport", &"scout_ship", &"catapult_trireme"]},
 	&"market": {"cost": [0, 150, 0, 0], "build_time": 40.0, "age": Age.TOOL, "needs": &"granary"},
 	&"farm": {"cost": [0, 75, 0, 0], "hp": 50, "age": Age.TOOL, "needs": &"market"},
 	&"archery_range": {"cost": [0, 150, 0, 0], "build_time": 40.0, "age": Age.TOOL, "needs": &"barracks", "trains": [&"bowman", &"improved_bowman", &"chariot_archer", &"horse_archer", &"elephant_archer"]},
@@ -163,7 +171,8 @@ const AGE_BUILDINGS: Dictionary = {
 
 ## Effects:
 ##   advance: new age            upgrade: {old kind: new kind}
-##   tags + add / multiply: change stats of all units and buildings with a tag
+##   tags / kinds + add / multiply: change stats of all units and buildings with
+##   a tag or of the given kinds
 ##   gather + rate / carry: change gathering of a resource type
 ##   player: {field: value} sets or adds a field of SimPlayer
 const TECHS: Dictionary = {
@@ -200,7 +209,7 @@ const TECHS: Dictionary = {
 	&"stone_mining": {"at": &"market", "age": Age.TOOL, "cost": [100, 0, 50, 0], "time": 30.0, "effects": [{"gather": Res.STONE, "rate": 0.3, "carry": 3}]},
 	&"siegecraft": {"at": &"market", "age": Age.IRON, "cost": [190, 0, 100, 0], "time": 60.0, "needs": &"stone_mining", "effects": [{"gather": Res.STONE, "rate": 0.3, "carry": 3}, {"player": {"has_siegecraft": true}}]},
 	&"gold_mining": {"at": &"market", "age": Age.TOOL, "cost": [120, 100, 0, 0], "time": 50.0, "effects": [{"gather": Res.GOLD, "rate": 0.3, "carry": 3}]},
-	&"coinage": {"at": &"market", "age": Age.IRON, "cost": [200, 0, 0, 120], "time": 60.0, "needs": &"gold_mining", "effects": [{"gather": Res.GOLD, "rate": 0.25, "carry": 0}]},
+	&"coinage": {"at": &"market", "age": Age.IRON, "cost": [200, 0, 0, 120], "time": 60.0, "needs": &"gold_mining", "effects": [{"gather": Res.GOLD, "rate": 0.25, "carry": 0}, {"player": {"has_coinage": true}}]},
 	&"domestication": {"at": &"market", "age": Age.TOOL, "cost": [200, 50, 0, 0], "time": 40.0, "effects": [{"player": {"farm_food": 75}}]},
 	&"plow": {"at": &"market", "age": Age.BRONZE, "cost": [250, 75, 0, 0], "time": 75.0, "needs": &"domestication", "effects": [{"player": {"farm_food": 75}}]},
 	&"irrigation": {"at": &"market", "age": Age.IRON, "cost": [300, 100, 0, 0], "time": 100.0, "needs": &"plow", "effects": [{"player": {"farm_food": 75}}]},
@@ -235,6 +244,7 @@ const TECHS: Dictionary = {
 	&"centurion_tech": {"at": &"academy", "age": Age.IRON, "cost": [1800, 0, 0, 700], "time": 150.0, "needs": &"phalanx_tech", "also": &"aristocracy", "effects": [{"upgrade": {&"phalanx": &"centurion"}}]},
 	# Dock
 	&"fishing_ship_tech": {"at": &"dock", "age": Age.BRONZE, "cost": [50, 100, 0, 0], "time": 15.0, "effects": [{"upgrade": {&"fishing_boat": &"fishing_ship"}}]},
+	&"merchant_ship_tech": {"at": &"dock", "age": Age.BRONZE, "cost": [200, 75, 0, 0], "time": 30.0, "effects": [{"upgrade": {&"trade_boat": &"merchant_ship"}}]},
 	&"war_galley_tech": {"at": &"dock", "age": Age.BRONZE, "cost": [150, 75, 0, 0], "time": 38.0, "effects": [{"upgrade": {&"scout_ship": &"war_galley"}}]},
 	&"trireme_tech": {"at": &"dock", "age": Age.IRON, "cost": [250, 100, 0, 0], "time": 40.0, "needs": &"war_galley_tech", "effects": [{"upgrade": {&"war_galley": &"trireme"}}]},
 	&"heavy_transport_tech": {"at": &"dock", "age": Age.IRON, "cost": [150, 125, 0, 0], "time": 38.0, "effects": [{"upgrade": {&"light_transport": &"heavy_transport"}}]},
