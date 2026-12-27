@@ -1,8 +1,12 @@
 # Changelog
 
+## SemVer v0.11.0
+
+- 2026-12-27 (1ac4265): feat(assets): add fish and technology icons
+
 ## SemVer v0.10.0
 
-- 2026-12-27 (74cc341): feat(assets): add building sprites
+- 2026-12-27 (35acb0f): feat(assets): add building sprites
 
 ## SemVer v0.9.0
 
