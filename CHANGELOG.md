@@ -1,8 +1,12 @@
 # Changelog
 
+## SemVer v0.13.0
+
+- 2026-12-27 (53ed119): feat(input): add attack orders, wall lines and research commands
+
 ## SemVer v0.12.0
 
-- 2026-12-27 (546a9ef): feat(view): show combat, team colours, missiles, corpses and fire
+- 2026-12-27 (d2bef02): feat(view): show combat, team colours, missiles, corpses and fire
 
 ## SemVer v0.11.0
 
