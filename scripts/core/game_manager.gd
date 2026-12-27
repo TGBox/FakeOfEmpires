@@ -10,8 +10,12 @@ const SPEEDS: Array[float] = [1.0, 1.5, 2.0]
 const MATCH_SCENE: String = "res://scenes/main.tscn"
 const MENU_SCENE: String = "res://scenes/start_menu.tscn"
 
+## Stands for the map in the editor instead of a file.
+const TEST: String = "*"
 const EDITOR_SCENE: String = "res://scenes/editor.tscn"
 
+## Map the editor shows when it opens, as data of SimSave.
+var edited_world: Dictionary = {}
 var is_paused: bool = false
 var speed_index: int = 0
 var settings: MatchSettings = MatchSettings.new()
@@ -46,6 +50,9 @@ func restart_match() -> void:
 	if settings.campaign != &"":
 		start_mission(settings.campaign, settings.mission)
 		return
+	if is_testing():
+		test_scenario(SimSave.from_data(edited_world))
+		return
 	if settings.scenario != "":
 		start_scenario(settings.scenario)
 		return
@@ -62,13 +69,21 @@ func start_scenario(name: String) -> bool:
 	var world: SimWorld = SaveStore.load_world(name, SaveStore.SCENARIOS)
 	if world == null:
 		return false
+	world = ScenarioBuilder.rebuild(world, false)
 	world.settings.scenario = name
-	for player: SimPlayer in world.players:
-		if not player.is_computer:
-			player.vision = SimVision.new()
-			player.vision.setup(world.map.size, world.settings.is_map_revealed)
 	continue_match(world)
 	return true
+
+
+## Plays a map straight from the editor. The end of the match leads back there.
+func test_scenario(world: SimWorld) -> void:
+	edited_world = SimSave.to_data(world)
+	continue_match(ScenarioBuilder.rebuild(world, false))
+	settings.scenario = TEST
+
+
+func is_testing() -> bool:
+	return settings.scenario == TEST
 
 
 func open_editor() -> void:
@@ -85,4 +100,8 @@ func continue_match(world: SimWorld) -> void:
 
 func open_menu() -> void:
 	set_paused(false)
+	if is_testing():
+		settings = MatchSettings.new()
+		open_editor()
+		return
 	get_tree().change_scene_to_file(MENU_SCENE)

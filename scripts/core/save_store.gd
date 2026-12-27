@@ -13,6 +13,8 @@ const QUICKSAVE: String = "Schnellspeicherung"
 ## Names of all files in a folder, newest first.
 static func list(folder: String = FOLDER) -> PackedStringArray:
 	var names: Array[String] = []
+	if not DirAccess.dir_exists_absolute(folder):
+		return PackedStringArray()
 	for file: String in DirAccess.get_files_at(folder):
 		if file.ends_with(EXTENSION):
 			names.append(file.trim_suffix(EXTENSION))

@@ -1,8 +1,12 @@
 # Changelog
 
+## SemVer v0.46.0
+
+- 2026-12-27 (8020644): feat(editor): add map editor with test play
+
 ## SemVer v0.45.0
 
-- 2026-12-27 (ce27ee2): feat(editor): add map editing and scenarios to the simulation
+- 2026-12-27 (02bb36d): feat(editor): add map editing and scenarios to the simulation
 
 ## SemVer v0.44.0
 

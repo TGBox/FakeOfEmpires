@@ -3,9 +3,7 @@ extends Control
 ## Title screen: settings for a new match, loading and quitting (in German).
 
 const SETTINGS_FILE: String = "user://partie.cfg"
-const MAP_TYPES: Array[String] = ["Binnenland", "Küste", "Kontinent", "Mittelmeer", "Wüste", "Hochland", "Große Inseln", "Kleine Inseln"]
 const SIZES: Array[String] = ["Klein", "Mittel", "Groß", "Riesig"]
-const DIFFICULTIES: Array[String] = ["Am einfachsten", "Einfach", "Mittel", "Schwer", "Am schwersten"]
 const STOCKS: Array[String] = ["Niedrig", "Mittel", "Hoch", "Todesspiel"]
 const VICTORIES: Array[String] = ["Standard", "Eroberung"]
 const TREATIES: Array[String] = ["Jeder gegen jeden", "Alle gegen dich", "Mit einem Verbündeten"]
@@ -28,8 +26,8 @@ func _ready() -> void:
 	_choices["Deine Zivilisation"].item_selected.connect(func(_index: int) -> void: _show_bonuses())
 	_add_choice("Gegner", ["1", "2", "3", "4", "5", "6", "7"], 0)
 	_add_choice("Bündnisse", TREATIES, 0)
-	_add_choice("Schwierigkeit", DIFFICULTIES, MatchSettings.Difficulty.EASY)
-	_add_choice("Karte", MAP_TYPES, MatchSettings.MapType.COASTAL)
+	_add_choice("Schwierigkeit", Texts.DIFFICULTIES, MatchSettings.Difficulty.EASY)
+	_add_choice("Karte", Texts.MAP_TYPES, MatchSettings.MapType.COASTAL)
 	_add_choice("Kartengröße", SIZES, 1)
 	_add_choice("Startzeitalter", Texts.AGES, 0)
 	_add_choice("Rohstoffe", STOCKS, 0)

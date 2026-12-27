@@ -3,6 +3,8 @@ extends RefCounted
 
 ## German names and descriptions for everything the player sees.
 
+const MAP_TYPES: Array[String] = ["Binnenland", "Küste", "Kontinent", "Mittelmeer", "Wüste", "Hochland", "Große Inseln", "Kleine Inseln"]
+const DIFFICULTIES: Array[String] = ["Am einfachsten", "Einfach", "Mittel", "Schwer", "Am schwersten"]
 const AGES: Array[String] = ["Steinzeit", "Werkzeugzeit", "Bronzezeit", "Eisenzeit"]
 const RESOURCES: Array[String] = ["Nahrung", "Holz", "Stein", "Gold"]
 
