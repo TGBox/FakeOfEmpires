@@ -2,7 +2,8 @@
 
 ## SemVer v0.50.0
 
-- 2026-12-27 (355db7a): feat: add the secret words of the original for solo matches
+- 2026-12-27 (d01466c): docs: describe campaigns, editor and multiplayer
+- 2026-12-27 (0fbc9e8): feat: add the secret words of the original for solo matches
 
 ## SemVer v0.49.1
 
