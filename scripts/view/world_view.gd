@@ -59,7 +59,8 @@ var _blend: float = 0.0
 
 @onready var _objects: Node2D = $Objects
 @onready var _flat: Node2D = $Flat
-@onready var _fog: Polygon2D = $Fog
+@onready var _ground: MeshInstance2D = $Ground
+@onready var _fog: MeshInstance2D = $Fog
 @onready var _missiles: Node2D = $Missiles
 @onready var _ground_marks: Node2D = $GroundMarks
 @onready var _status_bars: Node2D = $StatusBars
@@ -67,6 +68,7 @@ var _blend: float = 0.0
 
 func setup(new_world: SimWorld) -> void:
 	world = new_world
+	Iso.ground = world.map
 	_build_terrain()
 	vision = world.players[PlayerInput.PLAYER].vision
 	_build_fog()
@@ -123,22 +125,45 @@ func _build_terrain() -> void:
 	material.set_shader_parameter("map_size", float(size))
 	for texture_name: String in ["grass", "desert", "water"]:
 		material.set_shader_parameter(texture_name, load(SPRITES + "terrain/%s.png" % texture_name))
-	var ground: Polygon2D = $Ground
-	ground.polygon = Iso.outline(Rect2(0, 0, size, size))
-	# Polygon2D divides UVs by the texture size, so a 1x1 texture keeps them 0..1.
-	ground.texture = ImageTexture.create_from_image(Image.create_empty(1, 1, false, Image.FORMAT_RGB8))
-	ground.uv = PackedVector2Array([Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)])
-	ground.material = material
+	_ground.mesh = _ground_mesh()
+	_ground.material = material
+
+
+## One quad per tile, bent over the hills. Colours hold the light on slopes.
+func _ground_mesh() -> ArrayMesh:
+	var width: int = world.map.size + 1
+	var points: PackedVector2Array = PackedVector2Array()
+	var uvs: PackedVector2Array = PackedVector2Array()
+	var colors: PackedColorArray = PackedColorArray()
+	var indices: PackedInt32Array = PackedInt32Array()
+	for y: int in width:
+		for x: int in width:
+			points.append(Iso.to_screen(Vector2(x, y)))
+			uvs.append(Vector2(x, y) / world.map.size)
+			# The sun stands in the upper left.
+			var before: float = world.map.height_at(Vector2(x - 1, y + 1))
+			var after: float = world.map.height_at(Vector2(x + 1, y - 1))
+			var facing: float = world.map.height_at(Vector2(x - 0.5, y - 0.5)) - world.map.height_at(Vector2(x + 0.5, y + 0.5))
+			colors.append(Color.WHITE * clampf(0.5 + (after - before) * 0.16 - facing * 0.1, 0.1, 0.9))
+			if x < world.map.size and y < world.map.size:
+				var first: int = y * width + x
+				indices.append_array([first, first + 1, first + width + 1, first, first + width + 1, first + width])
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = points
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_COLOR] = colors
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var mesh: ArrayMesh = ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
 
 
 func _build_fog() -> void:
 	_fog.visible = vision != null
 	if vision == null:
 		return
-	var ground: Polygon2D = $Ground
-	_fog.polygon = ground.polygon
-	_fog.texture = ground.texture
-	_fog.uv = ground.uv
+	_fog.mesh = _ground.mesh
 	fog_texture = ImageTexture.create_from_image(_vision_image())
 	_fog.material = fog_material(fog_texture)
 
@@ -166,7 +191,7 @@ func _refresh_vision() -> void:
 				_seen[building.id] = true
 			_sprites[building.id].visible = _seen.has(building.id)
 		for ghost: Sprite2D in _ghosts.duplicate():
-			if vision.is_visible(Vector2i(Iso.to_tile(ghost.position).floor())):
+			if vision.is_visible(Vector2i(Iso.from_flat(ghost.position).floor())):
 				_ghosts.erase(ghost)
 				ghost.queue_free()
 	for unit: SimUnit in world.units.values():
@@ -193,10 +218,10 @@ func _on_entity_added(entity: SimEntity) -> void:
 	var sprite: Sprite2D = Sprite2D.new()
 	if entity is SimUnit:
 		sprite.region_enabled = true
-		sprite.position = Iso.to_screen((entity as SimUnit).position)
+		_place(sprite, (entity as SimUnit).position)
 	elif entity is SimBuilding:
 		var building: SimBuilding = entity as SimBuilding
-		sprite.position = Iso.to_screen(building.center())
+		_place(sprite, building.center())
 		if not building.is_complete:
 			var rising: Sprite2D = Sprite2D.new()
 			rising.name = "Rising"
@@ -205,7 +230,7 @@ func _on_entity_added(entity: SimEntity) -> void:
 			rising.use_parent_material = true
 			sprite.add_child(rising)
 	else:
-		sprite.position = Iso.to_screen(Vector2((entity as SimResource).cell) + Vector2(0.5, 0.5))
+		_place(sprite, Vector2((entity as SimResource).cell) + Vector2(0.5, 0.5))
 	# People walk across farms, so farms lie below everything else.
 	(_flat if entity.kind == GameData.FARM else _objects).add_child(sprite)
 	_sprites[entity.id] = sprite
@@ -222,7 +247,7 @@ func _on_entity_changed(entity: SimEntity) -> void:
 	if entity is SimUnit:
 		var unit: SimUnit = entity as SimUnit
 		sprite.texture = unit_texture(unit.kind)
-		sprite.offset = UnitSprites.ground_offset(unit.kind)
+		_place(sprite, unit.position, UnitSprites.ground_offset(unit.kind))
 		sprite.region_rect = UnitSprites.region(unit.kind, &"idle", 0, UnitSprites.direction_row(unit.facing))
 	elif entity is SimBuilding:
 		var building: SimBuilding = entity as SimBuilding
@@ -238,11 +263,23 @@ func _on_entity_changed(entity: SimEntity) -> void:
 		sprite.texture = resource_texture(entity.kind, hash((entity as SimResource).cell))
 
 
+## Sprites stand on the flat ground, so that they are sorted correctly, and are
+## only drawn higher up on hills.
+func _place(sprite: Sprite2D, tile: Vector2, offset: Vector2 = Vector2.ZERO) -> void:
+	sprite.position = Iso.to_flat(tile)
+	sprite.offset = offset - Vector2(0.0, Iso.lift(tile))
+
+
+## Where a sprite touches the ground on screen.
+func _foot_of(sprite: Sprite2D) -> Vector2:
+	return Iso.to_screen(Iso.from_flat(sprite.position))
+
+
 func _show_corpse(sprite: Sprite2D, kind: StringName, row: int) -> void:
 	if kind == &"":
 		return
 	sprite.texture = unit_texture(kind)
-	sprite.offset = UnitSprites.ground_offset(kind)
+	_place(sprite, Iso.from_flat(sprite.position), UnitSprites.ground_offset(kind))
 	sprite.region_enabled = true
 	sprite.region_rect = UnitSprites.region(kind, &"dead", 0, row)
 
@@ -266,6 +303,7 @@ func _on_entity_died(entity: SimEntity) -> void:
 		return
 	var remains: Sprite2D = Sprite2D.new()
 	remains.position = _sprites[entity.id].position
+	remains.offset = _sprites[entity.id].offset
 	remains.material = _sprites[entity.id].material
 	if entity is SimUnit:
 		_show_corpse(remains, entity.kind, UnitSprites.direction_row((entity as SimUnit).facing))
@@ -310,7 +348,7 @@ func refresh(blend: float, delta: float) -> void:
 
 func _refresh_unit(unit: SimUnit) -> void:
 	var sprite: Sprite2D = _sprites[unit.id]
-	sprite.position = Iso.to_screen(unit.previous_position.lerp(unit.position, _blend))
+	_place(sprite, unit.previous_position.lerp(unit.position, _blend), UnitSprites.ground_offset(unit.kind))
 	var animation: StringName = &"idle"
 	var frame: int = int(_clock * UnitSprites.FRAMES_PER_SECOND + unit.id * 2.7)
 	match unit.phase:
@@ -349,6 +387,7 @@ func _refresh_construction(building: SimBuilding) -> void:
 	var height: float = roundf(used.size.y * building.progress)
 	rising.visible = height >= 1.0
 	rising.region_rect = Rect2(0.0, used.end.y - height, rising.texture.get_width(), height)
+	rising.offset = _sprites[building.id].offset
 	rising.position.y = used.end.y - height * 0.5 - rising.texture.get_height() * 0.5
 
 
@@ -455,7 +494,7 @@ func _draw_missiles() -> void:
 
 func _draw_flames(building: SimBuilding) -> void:
 	var damage: float = 1.0 - building.hp / building.max_hp
-	var center: Vector2 = _sprites[building.id].position
+	var center: Vector2 = _foot_of(_sprites[building.id])
 	for index: int in int(damage * 3.0 * building.rect.size.x):
 		var spread: float = fposmod(hash(building.id * 31 + index) * 0.001, 1.0) - 0.5
 		var spot: Vector2 = center + Vector2(spread * 40.0 * building.rect.size.x, -8.0 - fposmod(index * 17.0, 14.0 * building.rect.size.x))
@@ -475,12 +514,13 @@ func _draw_status_bars() -> void:
 		if entity == null or entity is SimResource or not _sprites[id].visible or entity.kind in GameData.RELICS:
 			continue
 		var width: float = 26.0
-		var spot: Vector2 = _sprites[id].position - Vector2(0.0, 42.0)
+		var foot: Vector2 = _foot_of(_sprites[id])
+		var spot: Vector2 = foot - Vector2(0.0, 42.0)
 		if entity is SimUnit:
-			spot.y = _sprites[id].position.y - UnitSprites.cell_size(entity.kind) * 0.56
+			spot.y = foot.y - UnitSprites.cell_size(entity.kind) * 0.56
 		if entity is SimBuilding:
 			width = 60.0
-			spot.y = _sprites[id].position.y - 26.0 * (entity as SimBuilding).rect.size.x - 24.0
+			spot.y = foot.y - 26.0 * (entity as SimBuilding).rect.size.x - 24.0
 		var bar: Rect2 = Rect2(spot - Vector2(width * 0.5, 0.0), Vector2(width, 4.0))
 		_status_bars.draw_rect(bar.grow(1.0), Color.BLACK)
 		_status_bars.draw_rect(bar, Color(0.7, 0.1, 0.08))

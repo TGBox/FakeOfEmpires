@@ -13,7 +13,7 @@ script = ExtResource("main")
 [node name="WorldView" type="Node2D" parent="."]
 script = ExtResource("view")
 
-[node name="Ground" type="Polygon2D" parent="WorldView"]
+[node name="Ground" type="MeshInstance2D" parent="WorldView"]
 
 [node name="GroundMarks" type="Node2D" parent="WorldView"]
 
@@ -24,7 +24,7 @@ y_sort_enabled = true
 
 [node name="Missiles" type="Node2D" parent="WorldView"]
 
-[node name="Fog" type="Polygon2D" parent="WorldView"]
+[node name="Fog" type="MeshInstance2D" parent="WorldView"]
 
 [node name="StatusBars" type="Node2D" parent="WorldView"]
 
