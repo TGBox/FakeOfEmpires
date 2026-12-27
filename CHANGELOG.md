@@ -1,8 +1,12 @@
 # Changelog
 
+## SemVer v0.49.1
+
+- 2026-12-27 (f2fc732): fix(campaign): make late missions fairer after trial runs
+
 ## SemVer v0.49.0
 
-- 2026-12-27 (28e9131): feat(ui): add multiplayer lobby and chat
+- 2026-12-27 (0ca9282): feat(ui): add multiplayer lobby and chat
 
 ## SemVer v0.48.0
 
