@@ -1,8 +1,12 @@
 # Changelog
 
+## SemVer v0.16.0
+
+- 2026-12-27 (24848ff): feat: let the menu start practice matches
+
 ## SemVer v0.15.0
 
-- 2026-12-27 (cfc811a): feat(ui): add build menu, research buttons and combat values
+- 2026-12-27 (009271b): feat(ui): add build menu, research buttons and combat values
 
 ## SemVer v0.14.0
 

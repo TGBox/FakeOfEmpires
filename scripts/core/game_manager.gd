@@ -11,7 +11,7 @@ const SPEEDS: Array[float] = [1.0, 1.5, 2.0]
 var is_paused: bool = false
 var speed_index: int = 0
 var map_seed: int = 0
-var is_nomad: bool = false
+var mode: MapGenerator.Mode = MapGenerator.Mode.NORMAL
 
 
 func set_paused(paused: bool) -> void:
@@ -29,8 +29,8 @@ func change_speed(step: int) -> void:
 	speed_changed.emit(speed())
 
 
-func start_match(new_seed: int, nomad: bool) -> void:
+func start_match(new_seed: int, new_mode: MapGenerator.Mode) -> void:
 	map_seed = new_seed
-	is_nomad = nomad
+	mode = new_mode
 	set_paused(false)
 	get_tree().reload_current_scene()

@@ -16,7 +16,7 @@ var _accumulator: float = 0.0
 func _ready() -> void:
 	if GameManager.map_seed == 0:
 		GameManager.map_seed = randi()
-	world = MapGenerator.create_world(GameManager.map_seed, MapGenerator.DEFAULT_SIZE, GameManager.is_nomad)
+	world = MapGenerator.create_world(GameManager.map_seed, MapGenerator.DEFAULT_SIZE, GameManager.mode)
 	_add_test_units()
 	_view.setup(world)
 	_input.setup(_view, _camera)
@@ -46,7 +46,7 @@ func _add_test_units() -> void:
 			continue
 		var origin: Vector2i = world.units.values()[0].cell()
 		var region: int = world.map.region_at(origin)
-		var missing: int = argument.trim_prefix("--units=").to_int() - world.units.size()
+		var missing: int = argument.trim_prefix("--units=").to_int() - world.players[PlayerInput.PLAYER].population
 		var radius: int = 1
 		while missing > 0 and radius < world.map.size:
 			for cell: Vector2i in SimMap.ring(Rect2i(origin, Vector2i.ONE), radius):
