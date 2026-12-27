@@ -1,8 +1,12 @@
 # Changelog
 
+## SemVer v0.4.0
+
+- 2026-12-27 (d4c8524): feat(sim): add water layer and passable tiles to the map
+
 ## SemVer v0.3.0
 
-- 2026-12-27 (c466733): feat(sim): add units, buildings and technologies of all four ages
+- 2026-12-27 (7b7db69): feat(sim): add units, buildings and technologies of all four ages
 
 ## SemVer v0.2.0
 
