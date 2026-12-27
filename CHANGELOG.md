@@ -1,8 +1,12 @@
 # Changelog
 
+## SemVer v0.23.0
+
+- 2026-12-27 (ccfd057): feat(sim): save and load whole matches
+
 ## SemVer v0.22.0
 
-- 2026-12-27 (6f461fa): feat(map): place up to eight players on five kinds of maps
+- 2026-12-27 (f20a0bb): feat(map): place up to eight players on five kinds of maps
 
 ## SemVer v0.21.0
 
