@@ -1,8 +1,12 @@
 # Changelog
 
+## SemVer v0.35.0
+
+- 2026-12-27 (7eef1de): feat(sim): report audible events
+
 ## SemVer v0.34.0
 
-- 2026-12-27 (2e59b22): feat(assets): synthesize sounds and four pieces of music
+- 2026-12-27 (83e4481): feat(assets): synthesize sounds and four pieces of music
 
 ## SemVer v0.33.0
 

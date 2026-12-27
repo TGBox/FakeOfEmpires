@@ -129,6 +129,8 @@ static func update_attack(world: SimWorld, unit: SimUnit) -> void:
 	if gap_to(target, unit.position) < stats["min_range"]:
 		return
 	unit.cooldown = stats["reload"]
+	if stats["missile"] == &"":
+		world.sounded.emit(&"strike", unit.kind, unit.position)
 	if stats["missile"] != &"":
 		shoot(world, unit, unit.position, target, stats)
 	elif stats["area"] > 0.0:
@@ -214,6 +216,7 @@ static func shoot(world: SimWorld, shooter: SimEntity, from: Vector2, target: Si
 	missile.bonus = stats.get("bonus", {})
 	missile.multiplier = stats.get("multiplier", {})
 	world.projectiles.append(missile)
+	world.sounded.emit(&"shot", missile.kind, from)
 
 
 static func update_projectiles(world: SimWorld) -> void:
@@ -234,6 +237,7 @@ static func update_projectiles(world: SimWorld) -> void:
 
 ## Stones hit everyone nearby, including the thrower's own people.
 static func _explode(world: SimWorld, missile: SimProjectile) -> void:
+	world.sounded.emit(&"impact", missile.kind, missile.goal)
 	for unit: SimUnit in world.units.values():
 		if unit.id != missile.shooter_id and gap_to(unit, missile.goal) <= missile.area:
 			strike(world, unit, missile.shooter_id, missile.player, missile.attack, missile.bonus, missile.multiplier, false)
@@ -309,6 +313,7 @@ static func _convert(world: SimWorld, priest: SimUnit, target: SimEntity) -> voi
 		return
 	priest.cooldown = CHANT_SECONDS
 	priest.chants += 1
+	world.sounded.emit(&"chant", priest.kind, priest.position)
 	if priest.chants < CHANTS_NEEDED:
 		return
 	var chance: float = CHANT_CHANCE * (1.0 + world.owner_of(priest).conversion_bonus)

@@ -20,6 +20,8 @@ signal tech_completed(player: int, tech: StringName)
 signal player_defeated(player: int)
 signal countdown_started(reason: StringName, team: int)
 signal match_finished(team: int, reason: StringName)
+## Something audible: gather, strike, shot, impact or chant, and what caused it.
+signal sounded(event: StringName, source: StringName, position: Vector2)
 signal notice(player: int, key: StringName)
 
 const NOBODY: int = 99
@@ -759,6 +761,7 @@ func _work(unit: SimUnit) -> void:
 		return
 	unit.work_progress -= 1.0
 	unit.carry_amount += 1
+	sounded.emit(&"gather", target.kind, unit.position)
 	if farm != null:
 		farm.food -= 1
 		if farm.food <= 0:
