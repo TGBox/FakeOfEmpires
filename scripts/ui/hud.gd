@@ -72,19 +72,19 @@ func setup(new_input: PlayerInput) -> void:
 	_menu_button.pressed.connect(func() -> void: _show_menu(true))
 	$Menu/Box/Help.text = Texts.HELP
 	$Menu/Box/Resume.pressed.connect(func() -> void: _show_menu(false))
-	$Menu/Box/Save.pressed.connect(func() -> void:
+	$Menu/Box/Files/Save.pressed.connect(func() -> void:
 		_save_as(SaveStore.new_name(world))
 		_show_menu(false))
-	$Menu/Box/Load.pressed.connect(func() -> void:
+	$Menu/Box/Files/Load.pressed.connect(func() -> void:
 		_menu.hide()
 		_load_dialog.open())
 	_load_dialog.closed.connect(func() -> void: _show_menu(true))
 	$Menu/Box/Restart.pressed.connect(GameManager.restart_match)
-	$Menu/Box/MainMenu.pressed.connect(GameManager.open_menu)
+	$Menu/Box/Leave/MainMenu.pressed.connect(GameManager.open_menu)
 	world.player_defeated.connect(_on_player_defeated)
 	world.match_finished.connect(_on_match_finished)
 	world.countdown_started.connect(_on_countdown_started)
-	$Menu/Box/Quit.pressed.connect(func() -> void: get_tree().quit())
+	$Menu/Box/Leave/Quit.pressed.connect(func() -> void: get_tree().quit())
 	_menu.hide()
 	_notice.hide()
 	_update_status()

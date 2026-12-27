@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://scripts/ui/start_menu.gd" id="menu"]
 [ext_resource type="Script" path="res://scripts/ui/load_dialog.gd" id="load"]
+[ext_resource type="Script" path="res://scripts/ui/volume_sliders.gd" id="volumes"]
 [ext_resource type="Theme" path="res://assets/materials/ui_theme.tres" id="theme"]
 [ext_resource type="Texture2D" path="res://assets/sprites/terrain/desert.png" id="ground"]
 [ext_resource type="Texture2D" path="res://assets/sprites/buildings/wonder.png" id="wonder"]
@@ -64,7 +65,7 @@ grow_horizontal = 2
 grow_vertical = 2
 
 [node name="Box" type="VBoxContainer" parent="Panel"]
-theme_override_constants/separation = 14
+theme_override_constants/separation = 10
 
 [node name="Title" type="Label" parent="Panel/Box"]
 theme_override_font_sizes/font_size = 36
@@ -83,6 +84,11 @@ theme_override_font_sizes/font_size = 14
 horizontal_alignment = 1
 vertical_alignment = 1
 autowrap_mode = 2
+
+[node name="Volumes" type="GridContainer" parent="Panel/Box"]
+theme_override_constants/h_separation = 24
+columns = 2
+script = ExtResource("volumes")
 
 [node name="Buttons" type="HBoxContainer" parent="Panel/Box"]
 theme_override_constants/separation = 12

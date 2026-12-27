@@ -1,8 +1,12 @@
 # Changelog
 
+## SemVer v0.37.0
+
+- 2026-12-27 (422f713): feat(ui): add volume sliders to both menus
+
 ## SemVer v0.36.0
 
-- 2026-12-27 (10b18ef): feat(audio): play music, effects and answers of selected units
+- 2026-12-27 (a12bf04): feat(audio): play music, effects and answers of selected units
 
 ## SemVer v0.35.0
 

@@ -4,6 +4,7 @@
 [ext_resource type="Script" path="res://scripts/ui/minimap.gd" id="minimap"]
 [ext_resource type="Script" path="res://scripts/ui/load_dialog.gd" id="load"]
 [ext_resource type="Script" path="res://scripts/ui/tribute_dialog.gd" id="tribute"]
+[ext_resource type="Script" path="res://scripts/ui/volume_sliders.gd" id="volumes"]
 [ext_resource type="Script" path="res://scripts/ui/end_screen.gd" id="end"]
 [ext_resource type="Theme" path="res://assets/materials/ui_theme.tres" id="theme"]
 
@@ -106,11 +107,15 @@ theme_override_font_sizes/font_size = 13
 focus_mode = 0
 text = "Weiterspielen"
 
-[node name="Save" type="Button" parent="Menu/Box"]
+[node name="Files" type="HBoxContainer" parent="Menu/Box"]
+
+[node name="Save" type="Button" parent="Menu/Box/Files"]
+size_flags_horizontal = 3
 focus_mode = 0
 text = "Spiel speichern"
 
-[node name="Load" type="Button" parent="Menu/Box"]
+[node name="Load" type="Button" parent="Menu/Box/Files"]
+size_flags_horizontal = 3
 focus_mode = 0
 text = "Spiel laden"
 
@@ -118,13 +123,22 @@ text = "Spiel laden"
 focus_mode = 0
 text = "Neue Karte mit denselben Einstellungen"
 
-[node name="MainMenu" type="Button" parent="Menu/Box"]
+[node name="Leave" type="HBoxContainer" parent="Menu/Box"]
+
+[node name="MainMenu" type="Button" parent="Menu/Box/Leave"]
+size_flags_horizontal = 3
 focus_mode = 0
 text = "Zum Hauptmenü"
 
-[node name="Quit" type="Button" parent="Menu/Box"]
+[node name="Quit" type="Button" parent="Menu/Box/Leave"]
+size_flags_horizontal = 3
 focus_mode = 0
 text = "Spiel beenden"
+
+[node name="Volumes" type="GridContainer" parent="Menu/Box"]
+theme_override_constants/h_separation = 14
+columns = 2
+script = ExtResource("volumes")
 
 [node name="Countdowns" type="Label" parent="."]
 theme = ExtResource("theme")
