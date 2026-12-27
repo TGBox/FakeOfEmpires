@@ -19,6 +19,14 @@ const HIDE: Color = Color(0.66, 0.5, 0.35)
 const MUD: Color = Color(0.7, 0.55, 0.38)
 const STONE: Color = Color(0.58, 0.57, 0.54)
 
+## Rendered once per building style; Babylonian is the plain file name.
+const STYLED: Array[String] = [
+	"house_late", "town_center_late", "barracks", "dock", "market", "archery_range", "stable", "government_center", "temple",
+	"academy", "siege_workshop", "wonder",
+]
+const STYLE_SUFFIXES: Dictionary = {CivData.Style.EGYPTIAN: "_egyptian", CivData.Style.GREEK: "_greek", CivData.Style.ASIAN: "_asian"}
+
+var _style: int = CivData.Style.BABYLONIAN
 var _viewport: SubViewport
 var _camera: Camera3D
 var _light: DirectionalLight3D
@@ -269,10 +277,15 @@ func _render_statics() -> void:
 	]
 	for variant: int in 5:
 		jobs.append(["resources/tree_%d" % variant, _tree, variant, Vector2i(128, 192)])
+	for job: Array in jobs.duplicate():
+		if (job[0] as String).get_file() in STYLED:
+			for style: int in STYLE_SUFFIXES:
+				jobs.append([job[0] + STYLE_SUFFIXES[style], job[1], job[2], job[3], style])
 	for job: Array in jobs:
 		if not _is_wanted((job[0] as String).get_file()):
 			continue
 		_rng.seed = hash(job[0])
+		_style = job[4] if job.size() > 4 else CivData.Style.BABYLONIAN
 		var model: Node3D = Node3D.new()
 		(job[1] as Callable).call(model, job[2])
 		_save(await _capture([model], job[3]), job[0] + ".png")
@@ -434,6 +447,10 @@ func _block(parent: Node3D, size: Vector3, at: Vector3, color: Color) -> void:
 
 ## Flat-roofed mud brick house with parapet, door and beam ends.
 func _brick_house(parent: Node3D, at: Vector3, size: Vector3, color: Color = MUD) -> void:
+	color = _wall_color(color)
+	if _style != CivData.Style.BABYLONIAN:
+		_styled_house(parent, at, size, color)
+		return
 	_block(parent, size, at, color)
 	var top: Vector3 = at + Vector3(0.0, size.y, 0.0)
 	for side: float in [-1.0, 1.0]:
@@ -444,7 +461,62 @@ func _brick_house(parent: Node3D, at: Vector3, size: Vector3, color: Color = MUD
 		_add(parent, _cone(0.025, 0.025, 0.12, 5), WOOD, at + Vector3(size.x * 0.5, size.y * 0.86, lerpf(-0.36, 0.36, index / 3.0) * size.z), Vector3(0.0, 0.0, 90.0))
 
 
+func _wall_color(color: Color) -> Color:
+	match _style:
+		CivData.Style.EGYPTIAN:
+			return color.lerp(Color(0.93, 0.82, 0.58), 0.75)
+		CivData.Style.GREEK:
+			return color.lerp(Color(0.95, 0.93, 0.88), 0.85)
+		CivData.Style.ASIAN:
+			return color.lerp(Color(0.9, 0.86, 0.76), 0.8)
+	return color
+
+
+func _styled_house(parent: Node3D, at: Vector3, size: Vector3, color: Color) -> void:
+	var door: Vector3 = Vector3(0.2, minf(0.42, size.y * 0.7), 0.05)
+	match _style:
+		CivData.Style.EGYPTIAN:
+			# Walls lean inwards below a painted cornice.
+			_frustum(parent, at, size, 0.88, color)
+			_block(parent, Vector3(size.x * 0.92, 0.05, size.z * 0.92), at + Vector3(0.0, size.y - 0.07, 0.0), Color(0.72, 0.3, 0.2))
+			_block(parent, Vector3(size.x * 0.98, 0.08, size.z * 0.98), at + Vector3(0.0, size.y - 0.02, 0.0), color.lightened(0.15))
+			door.z = 0.12
+		CivData.Style.GREEK:
+			_block(parent, size, at, color)
+			_gable(parent, Vector3(size.x + 0.16, minf(0.42, size.z * 0.36), size.z + 0.16), at + Vector3(0.0, size.y, 0.0), THATCH)
+		CivData.Style.ASIAN:
+			_block(parent, size, at, color)
+			for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+				_block(parent, Vector3(0.09, size.y, 0.09), at + Vector3(corner.x * size.x * 0.5, 0.0, corner.y * size.z * 0.5), Color(0.45, 0.16, 0.1))
+			_hip_roof(parent, at + Vector3(0.0, size.y, 0.0), size)
+	_block(parent, door, at + Vector3(0.0, 0.0, size.z * 0.5), Color(0.14, 0.09, 0.06))
+
+
+## A block whose top is smaller than its base.
+func _frustum(parent: Node3D, at: Vector3, size: Vector3, taper: float, color: Color) -> void:
+	var holder: Node3D = Node3D.new()
+	holder.position = at
+	holder.scale = Vector3(size.x, 1.0, size.z)
+	parent.add_child(holder)
+	_add(holder, _cone(0.7071, 0.7071 * taper, size.y, 4), color, Vector3(0.0, size.y * 0.5, 0.0), Vector3(0.0, 45.0, 0.0))
+
+
+## East Asian roof: wide flat eaves below a steeper top.
+func _hip_roof(parent: Node3D, at: Vector3, size: Vector3) -> void:
+	var tiles: Color = Color(0.27, 0.34, 0.36)
+	_frustum(parent, at, Vector3(size.x + 0.42, 0.15, size.z + 0.42), 0.66, tiles)
+	_frustum(parent, at + Vector3(0.0, 0.15, 0.0), Vector3((size.x + 0.42) * 0.66, 0.3, (size.z + 0.42) * 0.66), 0.25, tiles.lightened(0.08))
+	_block(parent, Vector3(size.x * 0.28, 0.07, 0.07), at + Vector3(0.0, 0.43, 0.0), Color(0.62, 0.22, 0.14))
+
+
 func _columns(parent: Node3D, from: Vector3, to: Vector3, count: int, height: float, color: Color) -> void:
+	match _style:
+		CivData.Style.EGYPTIAN:
+			color = Color(0.85, 0.66, 0.38)
+		CivData.Style.GREEK:
+			color = Color(0.97, 0.96, 0.92)
+		CivData.Style.ASIAN:
+			color = Color(0.62, 0.18, 0.12)
 	for index: int in count:
 		var spot: Vector3 = from.lerp(to, float(index) / (count - 1))
 		_add(parent, _cone(0.075, 0.06, height, 10), color, spot + Vector3(0.0, height * 0.5, 0.0))
@@ -454,6 +526,11 @@ func _columns(parent: Node3D, from: Vector3, to: Vector3, count: int, height: fl
 
 ## Gabled roof; the ridge runs along x.
 func _gable(parent: Node3D, size: Vector3, at: Vector3, color: Color) -> void:
+	if _style == CivData.Style.ASIAN:
+		_hip_roof(parent, at, Vector3(size.x - 0.3, size.y, size.z - 0.3))
+		return
+	if _style == CivData.Style.GREEK:
+		color = Color(0.74, 0.36, 0.22)
 	var prism: PrismMesh = PrismMesh.new()
 	prism.size = Vector3(size.z, size.y, size.x)
 	_add(parent, prism, color, at + Vector3(0.0, size.y * 0.5, 0.0), Vector3(0.0, 90.0, 0.0))
@@ -570,19 +647,24 @@ func _stable(model: Node3D, _variant: int) -> void:
 
 
 func _government_center(model: Node3D, _variant: int) -> void:
-	var stone: Color = Color(0.84, 0.77, 0.63)
+	var stone: Color = _wall_color(Color(0.84, 0.77, 0.63))
 	_block(model, Vector3(2.8, 0.14, 2.6), Vector3.ZERO, stone.darkened(0.12))
 	_block(model, Vector3(2.2, 0.95, 1.3), Vector3(0.0, 0.14, -0.45), stone)
-	_block(model, Vector3(1.3, 0.45, 0.8), Vector3(0.0, 1.09, -0.5), stone.lightened(0.06))
+	if _style in [CivData.Style.BABYLONIAN, CivData.Style.EGYPTIAN]:
+		_block(model, Vector3(1.3, 0.45, 0.8), Vector3(0.0, 1.09, -0.5), stone.lightened(0.06))
 	_block(model, Vector3(2.45, 0.1, 2.0), Vector3(0.0, 1.05, -0.15), stone.darkened(0.06))
 	_columns(model, Vector3(-1.05, 0.14, 0.7), Vector3(1.05, 0.14, 0.7), 6, 0.9, Color(0.3, 0.36, 0.62))
 	_block(model, Vector3(0.4, 0.6, 0.05), Vector3(0.0, 0.14, 0.21), Color(0.15, 0.1, 0.07))
+	if _style == CivData.Style.GREEK or _style == CivData.Style.ASIAN:
+		_gable(model, Vector3(2.45, 0.62, 2.0), Vector3(0.0, 1.15, -0.15), THATCH)
+	elif _style == CivData.Style.EGYPTIAN:
+		_pylons(model, Vector3(0.0, 0.14, 0.95), 1.25, stone)
 	_banner(model, Vector3(1.2, 0.14, 1.05), 1.2)
 	_banner(model, Vector3(-1.2, 0.14, 1.05), 1.2)
 
 
 func _temple(model: Node3D, _variant: int) -> void:
-	var stone: Color = Color(0.86, 0.79, 0.66)
+	var stone: Color = _wall_color(Color(0.86, 0.79, 0.66))
 	for step: int in 3:
 		_block(model, Vector3(2.8 - step * 0.45, 0.24, 2.8 - step * 0.45), Vector3(0.0, step * 0.24, 0.0), stone.darkened(0.12 - step * 0.05))
 	for step: int in 6:
@@ -590,13 +672,25 @@ func _temple(model: Node3D, _variant: int) -> void:
 	_block(model, Vector3(1.1, 0.6, 1.1), Vector3(0.0, 0.72, -0.15), stone)
 	_columns(model, Vector3(-0.5, 0.72, 0.6), Vector3(0.5, 0.72, 0.6), 4, 0.58, Color(0.7, 0.28, 0.18))
 	_block(model, Vector3(1.4, 0.1, 1.6), Vector3(0.0, 1.32, 0.0), stone.lightened(0.05))
+	if _style == CivData.Style.GREEK:
+		_gable(model, Vector3(1.4, 0.45, 1.6), Vector3(0.0, 1.42, 0.0), THATCH)
+		_banner(model, Vector3(1.2, 0.0, 1.2), 1.1)
+		return
+	if _style == CivData.Style.ASIAN:
+		_hip_roof(model, Vector3(0.0, 1.42, 0.0), Vector3(1.2, 0.4, 1.3))
+		_block(model, Vector3(0.6, 0.35, 0.6), Vector3(0.0, 1.75, 0.0), stone)
+		_hip_roof(model, Vector3(0.0, 2.1, 0.0), Vector3(0.6, 0.3, 0.6))
+		_banner(model, Vector3(1.2, 0.0, 1.2), 1.1)
+		return
+	if _style == CivData.Style.EGYPTIAN:
+		_pylons(model, Vector3(0.0, 0.24, 1.05), 1.1, stone)
 	_add(model, _cone(0.18, 0.1, 0.16, 10), Color(0.8, 0.62, 0.2), Vector3(0.0, 1.5, 0.0))
 	_add(model, _cone(0.1, 0.0, 0.3, 7), Color(1.0, 0.55, 0.12), Vector3(0.0, 1.7, 0.0))
 	_banner(model, Vector3(1.2, 0.0, 1.2), 1.1)
 
 
 func _academy(model: Node3D, _variant: int) -> void:
-	var stone: Color = Color(0.88, 0.84, 0.76)
+	var stone: Color = _wall_color(Color(0.88, 0.84, 0.76))
 	for step: int in 2:
 		_block(model, Vector3(2.8 - step * 0.2, 0.1, 2.3 - step * 0.2), Vector3(0.0, step * 0.1, -0.1), stone.darkened(0.1))
 	_block(model, Vector3(1.9, 0.85, 1.2), Vector3(0.0, 0.2, -0.15), stone.darkened(0.05))
@@ -623,7 +717,26 @@ func _siege_workshop(model: Node3D, _variant: int) -> void:
 	_banner(model, Vector3(-1.2, 0.0, 0.35), 1.15)
 
 
+## Two tapered gate towers with painted bands, as in front of Egyptian temples.
+func _pylons(model: Node3D, at: Vector3, height: float, color: Color) -> void:
+	for side: float in [-1.0, 1.0]:
+		var foot: Vector3 = at + Vector3(side * 0.72, 0.0, 0.0)
+		_frustum(model, foot, Vector3(0.7, height, 0.34), 0.78, color.lightened(0.04))
+		_block(model, Vector3(0.6, 0.07, 0.3), foot + Vector3(0.0, height, 0.0), Color(0.24, 0.5, 0.5))
+		_block(model, Vector3(0.34, 0.4, 0.05), foot + Vector3(0.0, height * 0.35, 0.15), Color(0.72, 0.32, 0.2))
+
+
 func _wonder(model: Node3D, _variant: int) -> void:
+	match _style:
+		CivData.Style.EGYPTIAN:
+			_wonder_pyramid(model)
+			return
+		CivData.Style.GREEK:
+			_wonder_statue(model)
+			return
+		CivData.Style.ASIAN:
+			_wonder_pagoda(model)
+			return
 	var stone: Color = Color(0.85, 0.75, 0.55)
 	for step: int in 6:
 		_block(model, Vector3(4.8 - step * 0.66, 0.5, 4.8 - step * 0.66), Vector3(0.0, step * 0.5, 0.0), stone.lightened(step * 0.02) if step % 2 == 0 else stone.darkened(0.06))
@@ -633,6 +746,68 @@ func _wonder(model: Node3D, _variant: int) -> void:
 	_add(model, _cone(0.85, 0.0, 0.6, 4), Color(0.95, 0.76, 0.25), Vector3(0.0, 3.9, 0.0), Vector3(0.0, 45.0, 0.0))
 	for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
 		_banner(model, Vector3(corner.x * 2.1, 0.5, corner.y * 2.1), 1.1)
+
+
+func _wonder_pyramid(model: Node3D) -> void:
+	var stone: Color = Color(0.9, 0.8, 0.58)
+	_block(model, Vector3(4.9, 0.08, 4.9), Vector3.ZERO, stone.darkened(0.2))
+	for step: int in 16:
+		var width: float = 4.0 - step * 0.22
+		_frustum(model, Vector3(-0.25, 0.08 + step * 0.19, -0.25), Vector3(width, 0.19, width), 0.97, _tint(stone, 0.05))
+	_frustum(model, Vector3(-0.25, 3.12, -0.25), Vector3(0.52, 0.42, 0.52), 0.02, Color(1.0, 0.82, 0.3))
+	for index: int in 5:
+		_block(model, Vector3(0.24, 0.12, 0.24), Vector3(2.1, 0.08, -1.6 + index * 0.75), stone)
+		_add(model, _ball(0.13, 8), stone.lightened(0.1), Vector3(2.1, 0.3, -1.6 + index * 0.75))
+	_brick_house(model, Vector3(-0.2, 0.08, 2.0), Vector3(1.1, 0.5, 0.6), stone)
+	_banner(model, Vector3(-2.2, 0.0, 2.2), 1.2)
+	_banner(model, Vector3(2.2, 0.0, 2.2), 1.2)
+
+
+## A bronze giant on a marble pedestal.
+func _wonder_statue(model: Node3D) -> void:
+	var marble: Color = Color(0.94, 0.92, 0.87)
+	var bronze: Color = Color(0.72, 0.5, 0.22)
+	for step: int in 4:
+		_block(model, Vector3(4.8 - step * 0.5, 0.18, 4.8 - step * 0.5), Vector3(0.0, step * 0.18, 0.0), marble.darkened(0.12 - step * 0.03))
+	_block(model, Vector3(1.9, 0.9, 1.9), Vector3(0.0, 0.72, 0.0), marble)
+	_block(model, Vector3(2.1, 0.12, 2.1), Vector3(0.0, 1.62, 0.0), marble.lightened(0.05))
+	for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+		_columns(model, Vector3(corner.x * 1.4, 0.72, corner.y * 1.4), Vector3(corner.x * 1.4, 0.72, corner.y * 1.0), 2, 0.8, marble)
+		_banner(model, Vector3(corner.x * 2.1, 0.0, corner.y * 2.1), 1.1)
+	for side: float in [-1.0, 1.0]:
+		_add(model, _cone(0.17, 0.23, 1.1, 10), bronze, Vector3(side * 0.27, 2.28, 0.0), Vector3(0.0, 0.0, side * 5.0))
+		_block(model, Vector3(0.28, 0.12, 0.45), Vector3(side * 0.31, 1.74, 0.08), bronze.darkened(0.1))
+	_add(model, _cone(0.46, 0.34, 0.45, 12), bronze.lightened(0.12), Vector3(0.0, 2.9, 0.0))
+	_add(model, _cone(0.33, 0.45, 0.85, 12), bronze, Vector3(0.0, 3.45, 0.0), Vector3.ZERO, Vector3(1.0, 1.0, 0.72))
+	_add(model, _cone(0.13, 0.13, 0.2, 9), bronze, Vector3(0.0, 3.95, 0.0))
+	_add(model, _ball(0.25, 14), bronze.lightened(0.05), Vector3(0.0, 4.2, 0.0))
+	for index: int in 9:
+		_add(model, _cone(0.04, 0.0, 0.32, 5), Color(1.0, 0.82, 0.3), Vector3(cos(index * 0.7) * 0.24, 4.42, sin(index * 0.7) * 0.24), Vector3(sin(index * 0.7) * 25.0, 0.0, -cos(index * 0.7) * 25.0))
+	# One arm holds a torch up high, the other rests on a shield.
+	_add(model, _cone(0.1, 0.13, 0.8, 9), bronze, Vector3(0.52, 4.1, 0.0), Vector3(0.0, 0.0, -14.0))
+	_add(model, _cone(0.08, 0.15, 0.25, 9), Color(0.9, 0.7, 0.25), Vector3(0.63, 4.6, 0.0))
+	_add(model, _cone(0.15, 0.0, 0.42, 8), Color(1.0, 0.55, 0.12), Vector3(0.63, 4.92, 0.0))
+	_add(model, _cone(0.13, 0.1, 0.8, 9), bronze, Vector3(-0.52, 3.35, 0.1), Vector3(0.0, 0.0, -12.0))
+	_add(model, _cone(0.5, 0.5, 0.08, 18), TEAM, Vector3(-0.55, 2.45, 0.45), Vector3(82.0, 0.0, 0.0))
+
+
+func _wonder_pagoda(model: Node3D) -> void:
+	var stone: Color = Color(0.72, 0.7, 0.64)
+	for step: int in 3:
+		_block(model, Vector3(4.8 - step * 0.6, 0.2, 4.8 - step * 0.6), Vector3(0.0, step * 0.2, 0.0), stone.lightened(step * 0.06))
+	for step: int in 5:
+		_block(model, Vector3(0.9, 0.12, 0.14), Vector3(0.0, step * 0.12, 2.5 - step * 0.14), stone.lightened(0.25))
+	for floor_index: int in 5:
+		var width: float = 2.4 - floor_index * 0.36
+		var base: Vector3 = Vector3(0.0, 0.6 + floor_index * 0.74, 0.0)
+		_block(model, Vector3(width, 0.56, width), base, Color(0.92, 0.87, 0.76))
+		for side: float in [-0.5, 0.5]:
+			_columns(model, base + Vector3(-width * 0.5, 0.0, width * side), base + Vector3(width * 0.5, 0.0, width * side), 4, 0.52, WOOD)
+			_columns(model, base + Vector3(width * side, 0.0, -width * 0.5), base + Vector3(width * side, 0.0, width * 0.5), 4, 0.52, WOOD)
+		_hip_roof(model, base + Vector3(0.0, 0.56, 0.0), Vector3(width + 0.2, 0.3, width + 0.2))
+	_add(model, _cone(0.09, 0.02, 0.9, 8), Color(1.0, 0.8, 0.28), Vector3(0.0, 5.2, 0.0))
+	for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+		_banner(model, Vector3(corner.x * 2.1, 0.0, corner.y * 2.1), 1.2)
 
 
 func _ruins(model: Node3D, _variant: int) -> void:
@@ -1088,7 +1263,7 @@ func _ballista(body: Node3D, is_large: bool, is_released: bool) -> void:
 
 
 func _ship(body: Node3D, kind: StringName, phase: float) -> void:
-	var length: float = {&"fishing_boat": 1.0, &"fishing_ship": 1.25, &"light_transport": 1.5, &"heavy_transport": 1.8, &"scout_ship": 1.5, &"war_galley": 1.75}.get(kind, 2.0)
+	var length: float = {&"fishing_boat": 1.0, &"fishing_ship": 1.25, &"light_transport": 1.5, &"heavy_transport": 1.8, &"trade_boat": 1.5, &"merchant_ship": 1.8, &"scout_ship": 1.5, &"war_galley": 1.75}.get(kind, 2.0)
 	var width: float = 0.5 if kind not in [&"light_transport", &"heavy_transport"] else 0.75
 	var is_war_ship: bool = GameData.UNITS[kind].get("attack", 0) > 0
 	body.rotation_degrees.z = 3.0 * sin(phase * TAU)
@@ -1122,5 +1297,12 @@ func _ship(body: Node3D, kind: StringName, phase: float) -> void:
 			engine.position = Vector3(0.0, 0.18, -0.5)
 			body.add_child(engine)
 			_catapult(engine, 0.5 if kind == &"catapult_trireme" else 0.68, 35.0, WOOD)
+	elif kind in [&"trade_boat", &"merchant_ship"]:
+		for index: int in 4 if kind == &"trade_boat" else 6:
+			var spot: Vector3 = Vector3(0.12 if index % 2 == 0 else -0.12, 0.34, -0.5 + (index / 2) * 0.24)
+			if index % 3 == 0:
+				_add(body, _box(Vector3(0.18, 0.18, 0.18)), _tint(WOOD.lightened(0.15)), spot)
+			else:
+				_jar(body, spot - Vector3(0.0, 0.1, 0.0), 0.09)
 	elif kind == &"fishing_ship":
 		_add(body, _ball(0.16, 8), Color(0.75, 0.7, 0.55), Vector3(0.0, 0.3, -0.38), Vector3.ZERO, Vector3(1.2, 0.6, 1.0))

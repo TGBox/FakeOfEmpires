@@ -1,8 +1,12 @@
 # Changelog
 
+## SemVer v0.31.0
+
+- 2026-12-27 (06b1ed3): feat(assets): render buildings and wonders in four styles
+
 ## SemVer v0.30.0
 
-- 2026-12-27 (4442329): feat(sim): add trade ships, tributes and standing ground
+- 2026-12-27 (7627d07): feat(sim): add trade ships, tributes and standing ground
 
 ## SemVer v0.29.0
 
