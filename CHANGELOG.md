@@ -1,8 +1,12 @@
 # Changelog
 
+## SemVer v0.21.0
+
+- 2026-12-27 (7e45866): feat(ai): add computer players with five difficulty levels
+
 ## SemVer v0.20.0
 
-- 2026-12-27 (31ad8cd): feat(sim): respect teams in combat and conversions
+- 2026-12-27 (7c4a276): feat(sim): respect teams in combat and conversions
 
 ## SemVer v0.19.0
 

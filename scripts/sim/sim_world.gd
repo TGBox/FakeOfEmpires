@@ -17,8 +17,12 @@ signal entity_died(entity: SimEntity)
 signal entity_changed(entity: SimEntity)
 signal building_completed(building: SimBuilding)
 signal tech_completed(player: int, tech: StringName)
+signal player_defeated(player: int)
+signal countdown_started(reason: StringName, team: int)
+signal match_finished(team: int, reason: StringName)
 signal notice(player: int, key: StringName)
 
+const NOBODY: int = 99
 const TICKS_PER_SECOND: int = 20
 const TICK: float = 1.0 / TICKS_PER_SECOND
 const PATHS_PER_TICK: int = 8
@@ -37,7 +41,15 @@ var units: Dictionary[int, SimUnit] = {}
 var buildings: Dictionary[int, SimBuilding] = {}
 var resources: Dictionary[int, SimResource] = {}
 var projectiles: Array[SimProjectile] = []
+var ais: Array[SimAi] = []
 var tick_count: int = 0
+var settings: MatchSettings = MatchSettings.new()
+## Team that has won, NOBODY for a draw, -1 while the match is running.
+var winner_team: int = -1
+var victory_reason: StringName = &""
+## Seconds left and team for each kind of victory that is counting down.
+var countdowns: Dictionary[StringName, int] = {}
+var countdown_teams: Dictionary[StringName, int] = {}
 
 var _next_id: int = 1
 var _commands: Array[Dictionary] = []
@@ -48,8 +60,10 @@ var _slot_usage: Dictionary[Vector2i, int] = {}
 func _init(map_size: int, player_count: int = 1) -> void:
 	map = SimMap.new(map_size)
 	rng.seed = 1
-	for _index: int in player_count:
-		players.append(SimPlayer.new())
+	for index: int in player_count:
+		var player: SimPlayer = SimPlayer.new()
+		player.team = index
+		players.append(player)
 
 
 # --- entities ---------------------------------------------------------------
@@ -60,6 +74,30 @@ func get_entity(id: int) -> SimEntity:
 	if buildings.has(id):
 		return buildings[id]
 	return resources.get(id)
+
+
+func is_hostile(first: int, second: int) -> bool:
+	if first < 0 or second < 0:
+		return first != second
+	return players[first].team != players[second].team
+
+
+## All artifacts and ruins.
+func relics() -> Array[SimEntity]:
+	var result: Array[SimEntity] = []
+	for unit: SimUnit in units.values():
+		if unit.kind == GameData.ARTIFACT:
+			result.append(unit)
+	for building: SimBuilding in buildings.values():
+		if building.kind == GameData.RUINS:
+			result.append(building)
+	return result
+
+
+func finish(team: int, reason: StringName) -> void:
+	winner_team = team
+	victory_reason = reason
+	match_finished.emit(team, reason)
 
 
 func owner_of(entity: SimEntity) -> SimPlayer:
@@ -83,10 +121,14 @@ func add_unit(kind: StringName, player: int, position: Vector2) -> SimUnit:
 	unit.position = position
 	unit.previous_position = position
 	units[unit.id] = unit
-	if player >= 0:
-		players[player].population += 1
+	owner_of(unit).population += _population_of(unit)
 	entity_added.emit(unit)
 	return unit
+
+
+## Room a unit and its passengers need; artifacts need none.
+func _population_of(unit: SimUnit) -> int:
+	return 0 if unit.kind == GameData.ARTIFACT else 1 + unit.cargo.size()
 
 
 func stats_or_nature(player: int, kind: StringName) -> Dictionary:
@@ -96,7 +138,7 @@ func stats_or_nature(player: int, kind: StringName) -> Dictionary:
 func add_building(kind: StringName, player: int, cell: Vector2i, is_complete: bool) -> SimBuilding:
 	var building: SimBuilding = SimBuilding.new()
 	building.player = player
-	_register(building, kind, players[player].stats(kind)["hp"])
+	_register(building, kind, stats_or_nature(player, kind)["hp"])
 	building.rect = building_rect(kind, cell)
 	building.hp = building.max_hp if is_complete else 1.0
 	buildings[building.id] = building
@@ -132,13 +174,12 @@ func remove_entity(id: int) -> void:
 		var unit: SimUnit = entity as SimUnit
 		_reset_order(unit)
 		units.erase(id)
-		if unit.player >= 0:
-			players[unit.player].population -= 1 + unit.cargo.size()
+		owner_of(unit).population -= _population_of(unit)
 	elif entity is SimBuilding:
 		var building: SimBuilding = entity as SimBuilding
 		buildings.erase(id)
 		map.occupy(building.rect, 0)
-		var owner: SimPlayer = players[building.player]
+		var owner: SimPlayer = owner_of(building)
 		if building.is_complete:
 			owner.housing -= owner.stats(building.kind)["population"]
 		while not building.queue.is_empty():
@@ -155,7 +196,7 @@ func remove_entity(id: int) -> void:
 func kill(entity: SimEntity) -> void:
 	entity_died.emit(entity)
 	remove_entity(entity.id)
-	if entity is SimUnit and entity.player == GameData.NATURE:
+	if entity is SimUnit and has_tag(entity, &"animal"):
 		_leave_carcass(entity as SimUnit)
 
 
@@ -199,6 +240,12 @@ func can_place(kind: StringName, cell: Vector2i) -> bool:
 		touches_land = touches_land or map.is_walkable(neighbour)
 		touches_water = touches_water or map.is_walkable(neighbour, GameData.Layer.WATER)
 	return touches_land and touches_water and map.is_free(rect, GameData.Layer.WATER)
+
+
+## Nobody can build where they have never been.
+func is_known_ground(player: int, kind: StringName, cell: Vector2i) -> bool:
+	var vision: SimVision = players[player].vision
+	return vision == null or (vision.is_explored(cell) and vision.is_explored(building_rect(kind, cell).end - Vector2i.ONE))
 
 
 func is_building_available(kind: StringName, player: int) -> bool:
@@ -292,7 +339,7 @@ func _execute(command: Dictionary) -> void:
 				_cancel_last(building)
 		&"delete":
 			var entity: SimEntity = get_entity(command["target"])
-			if entity != null and entity.player == player:
+			if entity != null and entity.player == player and not entity.kind in GameData.RELICS:
 				kill(entity)
 
 
@@ -349,6 +396,10 @@ func can_interact(unit: SimUnit, target: SimEntity) -> bool:
 	var is_villager: bool = unit.kind == GameData.VILLAGER
 	if target is SimResource:
 		return is_villager or (target.kind == GameData.FISH and has_tag(unit, &"fisher"))
+	if target.kind in GameData.RELICS:
+		return false
+	if target.player != unit.player and not is_hostile(unit.player, target.player):
+		return unit.kind == GameData.PRIEST and target is SimUnit
 	if target.player != unit.player:
 		if unit.kind == GameData.PRIEST:
 			return target.player != GameData.NATURE
@@ -367,9 +418,11 @@ func _order_interact(unit: SimUnit, target_id: int) -> void:
 	var target: SimEntity = get_entity(target_id)
 	if target == null or target == unit:
 		return
+	if not can_interact(unit, target):
+		return
 	if target is SimResource:
 		_order_gather(unit, target)
-	elif target.player == unit.player:
+	elif not is_hostile(unit.player, target.player):
 		_order_help(unit, target)
 	elif unit.kind == GameData.PRIEST:
 		SimCombat.order_convert(self, unit, target)
@@ -442,7 +495,7 @@ func _command_build(player: int, group: Array[SimUnit], kind: StringName, cells:
 	var cost: Array = owner.stats(kind)["cost"]
 	var first: SimBuilding = null
 	for cell: Vector2i in cells:
-		if not can_place(kind, cell):
+		if not can_place(kind, cell) or not is_known_ground(player, kind, cell):
 			if cells.size() == 1:
 				notice.emit(player, &"blocked")
 			continue
@@ -486,7 +539,7 @@ func _command_research(player: int, building_id: int, tech: StringName) -> void:
 
 
 func _enqueue(building: SimBuilding, item: StringName, cost: Array) -> bool:
-	var owner: SimPlayer = players[building.player]
+	var owner: SimPlayer = owner_of(building)
 	if not owner.can_afford(cost):
 		notice.emit(building.player, &"too_expensive")
 		return false
@@ -497,7 +550,7 @@ func _enqueue(building: SimBuilding, item: StringName, cost: Array) -> bool:
 
 func _cancel_last(building: SimBuilding) -> void:
 	var item: StringName = building.queue.pop_back()
-	var owner: SimPlayer = players[building.player]
+	var owner: SimPlayer = owner_of(building)
 	if GameData.TECHS.has(item):
 		owner.researching.erase(item)
 		owner.refund(GameData.TECHS[item]["cost"])
@@ -515,6 +568,9 @@ func tick() -> void:
 	_commands = []
 	for command: Dictionary in commands:
 		_execute(command)
+	if winner_team < 0:
+		for ai: SimAi in ais:
+			ai.update(self)
 	_process_paths()
 	for unit: SimUnit in units.values():
 		unit.previous_position = unit.position
@@ -530,6 +586,21 @@ func tick() -> void:
 			_update_building(building)
 	if tick_count % TICKS_PER_SECOND == 0:
 		_rot_carcasses()
+		SimVictory.update(self)
+	_update_vision()
+
+
+func _update_vision() -> void:
+	for index: int in players.size():
+		var player: SimPlayer = players[index]
+		if player.vision == null or (tick_count + index) % SimVision.UPDATE_TICKS != 0:
+			continue
+		var watchers: Array[int] = [index]
+		if player.has_writing:
+			for ally: int in players.size():
+				if ally != index and players[ally].team == player.team:
+					watchers.append(ally)
+		player.vision.update(self, watchers)
 
 
 func _process_paths() -> void:
@@ -551,7 +622,7 @@ func _update_unit(unit: SimUnit) -> void:
 	unit.cooldown = maxf(0.0, unit.cooldown - TICK)
 	if unit.kind == GameData.PRIEST:
 		unit.faith = minf(100.0, unit.faith + owner_of(unit).faith_rate * TICK)
-	if unit.player == GameData.NATURE:
+	if unit.player == GameData.NATURE and unit.kind != GameData.ARTIFACT:
 		SimAnimals.think(self, unit)
 	match unit.order:
 		SimUnit.Order.ATTACK:
@@ -723,6 +794,7 @@ func _return_cargo(unit: SimUnit) -> void:
 
 func _deposit(unit: SimUnit) -> void:
 	owner_of(unit).stock[unit.carry_type] += unit.carry_amount
+	owner_of(unit).gathered[unit.carry_type] += unit.carry_amount
 	unit.carry_amount = 0
 	if unit.order == SimUnit.Order.DELIVER:
 		stop(unit)
@@ -851,7 +923,7 @@ func _update_building(building: SimBuilding) -> void:
 
 
 func _construct(building: SimBuilding) -> void:
-	var owner: SimPlayer = players[building.player]
+	var owner: SimPlayer = owner_of(building)
 	# One villager needs the full time, every further one helps a third (approx.).
 	var speed: float = (building.builders + 2) / 3.0 * owner.build_speed
 	var step: float = speed * TICK / owner.stats(building.kind)["build_time"]
@@ -874,7 +946,7 @@ func _construct(building: SimBuilding) -> void:
 
 
 func _complete(building: SimBuilding) -> void:
-	var owner: SimPlayer = players[building.player]
+	var owner: SimPlayer = owner_of(building)
 	building.is_complete = true
 	building.progress = 1.0
 	owner.housing += owner.stats(building.kind)["population"]
@@ -888,7 +960,7 @@ func queue_time(building: SimBuilding) -> float:
 	var item: StringName = building.queue[0]
 	if GameData.TECHS.has(item):
 		return GameData.TECHS[item]["time"]
-	return players[building.player].stats(item)["train_time"]
+	return owner_of(building).stats(item)["train_time"]
 
 
 func _update_queue(building: SimBuilding) -> void:
@@ -897,7 +969,7 @@ func _update_queue(building: SimBuilding) -> void:
 	building.train_progress = minf(needed, building.train_progress + TICK)
 	if building.train_progress < needed:
 		return
-	var owner: SimPlayer = players[building.player]
+	var owner: SimPlayer = owner_of(building)
 	if GameData.TECHS.has(item):
 		building.queue.pop_front()
 		building.train_progress = 0.0
@@ -963,8 +1035,8 @@ func change_owner(entity: SimEntity, player: int) -> void:
 	if entity is SimUnit:
 		var unit: SimUnit = entity as SimUnit
 		_reset_order(unit)
-		old_owner.population -= 1 + unit.cargo.size()
-		new_owner.population += 1 + unit.cargo.size()
+		old_owner.population -= _population_of(unit)
+		new_owner.population += _population_of(unit)
 		for passenger: SimUnit in unit.cargo:
 			passenger.player = player
 	else:
