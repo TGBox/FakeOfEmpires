@@ -140,7 +140,7 @@ func test_unreachable_target_makes_unit_rest() -> bool:
 func test_same_seed_and_commands_give_same_game() -> bool:
 	var checksums: Array[int] = []
 	for _run_index: int in 2:
-		var world: SimWorld = MapGenerator.create_world(1234)
+		var world: SimWorld = MapGenerator.create_world(MatchSettings.single_player(1234))
 		var target: int = world.resources.keys()[0]
 		_order(world, &"interact", {"target": target})
 		_run(world, 20.0)
@@ -152,7 +152,7 @@ func test_same_seed_and_commands_give_same_game() -> bool:
 
 func test_every_start_offers_all_resources() -> bool:
 	for map_seed: int in range(1, 26):
-		var world: SimWorld = MapGenerator.create_world(map_seed)
+		var world: SimWorld = MapGenerator.create_world(MatchSettings.single_player(map_seed))
 		var villager: SimUnit = _first_unit(world)
 		var region: int = world.map.region_at(villager.cell())
 		var found: Dictionary = {}

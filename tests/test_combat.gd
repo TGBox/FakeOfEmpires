@@ -180,7 +180,9 @@ func test_transport_carries_units_across() -> bool:
 func test_battle_is_deterministic() -> bool:
 	var checksums: Array[int] = []
 	for _round: int in 2:
-		var world: SimWorld = MapGenerator.create_world(77, 96, MapGenerator.Mode.PRACTICE)
+		var world: SimWorld = MapGenerator.create_world(MatchSettings.new())
+		for index: int in 8:
+			world.add_unit(&"axeman", index % 2, world.units.values()[(index % 2) * 3].position + Vector2(index, 1))
 		var army: Array[int] = []
 		var camp: SimBuilding = null
 		for unit: SimUnit in world.units.values():

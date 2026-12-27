@@ -2,7 +2,8 @@
 
 ## SemVer v0.23.0
 
-- 2026-12-27 (ccfd057): feat(sim): save and load whole matches
+- 2026-12-27 (13a571e): test(sim): cover map types, vision, victory, computer players and saves
+- 2026-12-27 (5a29b22): feat(sim): save and load whole matches
 
 ## SemVer v0.22.0
 
