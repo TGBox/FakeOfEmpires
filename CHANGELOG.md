@@ -1,8 +1,12 @@
 # Changelog
 
+## SemVer v0.7.0
+
+- 2026-12-27 (1cc24a6): feat(map): add fish, animals and the practice match
+
 ## SemVer v0.6.0
 
-- 2026-12-27 (e443ad3): feat(sim): add research, farms, transports and repairs to the world
+- 2026-12-27 (4205484): feat(sim): add research, farms, transports and repairs to the world
 
 ## SemVer v0.5.0
 
