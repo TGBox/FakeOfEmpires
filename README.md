@@ -17,8 +17,8 @@ Ein Echtzeit-Strategiespiel, das sich in Regeln und Optik eng an Age of Empires 
 ### Stand
 
 1. **Spielbarer Kern (umgesetzt):** Zufallskarte, Wegfindung, Sammeln von Nahrung, Holz, Stein und Gold, Dorfzentrum, Haus, Getreidespeicher und Lagergrube, Ausbildung von Dorfbewohnern, Nomadenstart
-2. **Zeitalter und Kampf (umgesetzt):** vier Zeitalter, rund 65 Technologien, 38 Einheiten samt Aufwertungen, Türme, Mauern, Belagerungswaffen, Priester, Schiffe, Jagd, Fischerei, Bauernhöfe, Übungskampf gegen ein Dorf
-3. **Vollständige Partie:** KI-Gegner, Kriegsnebel, Siegbedingungen, Speichern und Laden
+2. **Zeitalter und Kampf (umgesetzt):** vier Zeitalter, rund 65 Technologien, 38 Einheiten samt Aufwertungen, Türme, Mauern, Belagerungswaffen, Priester, Schiffe, Jagd, Fischerei, Bauernhöfe
+3. **Vollständige Partie (umgesetzt):** bis zu 7 Computergegner in fünf Schwierigkeitsgraden, Bündnisse, fünf Kartentypen, Kriegsnebel, Sieg durch Eroberung, Weltwunder, Artefakte oder Ruinen, Speichern und Laden, Endstand
 4. **Langzeitspaß:** weitere Zivilisationen, Kampagnen, Karteneditor, Mehrspieler, Ton
 
 ---
@@ -52,6 +52,7 @@ godot --path . -- --units=200    # Lasttest mit 200 Dorfbewohnern
 | `Strg` + `0`–`9` / `0`–`9` | Gruppe festlegen / wählen |
 | `Entf` | ausgewähltes Objekt löschen |
 | `+` / `-` | Spieltempo |
+| `F5` / `F9` | Schnell speichern / Schnellspeicherung laden |
 | `F3` / `Esc` | Pause / Abbrechen und Menü |
 | `F11` oder `Alt + Enter` | Vollbild ↔ Fenster |
 
@@ -66,14 +67,20 @@ scripts/
 ├── sim/           # Reine Spiellogik ohne Nodes, nur über Befehle steuerbar
 │   ├── game_data.gd  # Einheiten, Gebäude, Technologien, alle Werte
 │   ├── sim_world.gd  # Welt, Befehle, Wirtschaft
-│   └── sim_combat.gd # Kampf, Jagd, Priester
+│   ├── sim_combat.gd # Kampf, Jagd, Priester
+│   ├── sim_ai.gd     # Computergegner
+│   ├── sim_vision.gd # Kriegsnebel
+│   ├── sim_victory.gd # Siegbedingungen und Punkte
+│   └── sim_save.gd   # Speichern und Laden
 ├── view/          # Darstellung, Kamera, Maus- und Tastatureingabe
-└── ui/            # Bedienleiste und Übersichtskarte
+└── ui/            # Bedienleiste und Übersichtskarte, Startmenü, Endstand
 tools/
 └── render_sprites.gd # Erzeugt alle Grafiken aus einfachen 3D-Formen
 ```
 
 Die Simulation läuft mit 20 festen Schritten pro Sekunde. Gleicher Startwert und gleiche Befehle ergeben immer dieselbe Partie. Das ist die Grundlage für Mehrspieler und Aufzeichnungen.
+
+Spielstände liegen im Benutzerordner von Godot unter `saves/` (Windows: `%APPDATA%\Godot\app_userdata\FakeOfEmpires\saves`). Alle fünf Minuten wird automatisch gespeichert.
 
 ### Grafiken neu erzeugen
 
