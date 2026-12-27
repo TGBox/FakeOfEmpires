@@ -1,8 +1,12 @@
 # Changelog
 
+## SemVer v0.12.0
+
+- 2026-12-27 (546a9ef): feat(view): show combat, team colours, missiles, corpses and fire
+
 ## SemVer v0.11.0
 
-- 2026-12-27 (1ac4265): feat(assets): add fish and technology icons
+- 2026-12-27 (57fcf11): feat(assets): add fish and technology icons
 
 ## SemVer v0.10.0
 

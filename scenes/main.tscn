@@ -16,8 +16,12 @@ script = ExtResource("view")
 
 [node name="GroundMarks" type="Node2D" parent="WorldView"]
 
+[node name="Flat" type="Node2D" parent="WorldView"]
+
 [node name="Objects" type="Node2D" parent="WorldView"]
 y_sort_enabled = true
+
+[node name="Missiles" type="Node2D" parent="WorldView"]
 
 [node name="StatusBars" type="Node2D" parent="WorldView"]
 
