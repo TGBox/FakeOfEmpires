@@ -6,66 +6,74 @@ An age of empires inspired game.
 
 ## 🎮 Projektübersicht
 
-- **Engine:** Godot 4.4 (`config_version=5`)
-- **Skriptsprache:** GDScript (statisch typisiert)- **Dimension:** 2D
-- **Renderer:** Forward+ (Desktop Vulkan / D3D12 / Metal)- **Tests:** Eingebauter Headless-SceneTree-Testrunner (`tests/run_tests.gd`)
+Ein Echtzeit-Strategiespiel, das sich in Regeln und Optik eng an Age of Empires 1 hält. Alle Grafiken sind eigene Werke, es sind keine Originaldateien enthalten.
+
+- **Engine:** Godot 4.8 (`config_version=5`)
+- **Skriptsprache:** GDScript (statisch typisiert)
+- **Dimension:** 2D, isometrisch (Kachel 64×32)
+- **Renderer:** Forward+ (Desktop Vulkan / D3D12 / Metal)
+- **Tests:** Eingebauter Headless-SceneTree-Testrunner (`tests/run_tests.gd`)
+
+### Stand
+
+1. **Spielbarer Kern (umgesetzt):** Zufallskarte, Wegfindung, Sammeln von Nahrung, Holz, Stein und Gold, Dorfzentrum, Haus, Getreidespeicher und Lagergrube, Ausbildung von Dorfbewohnern, Nomadenstart
+2. **Zeitalter und Kampf:** vier Zeitalter, Technologien, Militär, Belagerung, Priester, Schiffe
+3. **Vollständige Partie:** KI-Gegner, Kriegsnebel, Siegbedingungen, Speichern und Laden
+4. **Langzeitspaß:** weitere Zivilisationen, Kampagnen, Karteneditor, Mehrspieler, Ton
+
 ---
 
 ## 🚀 Schnellstart
 
-### Im Godot Editor öffnen
-
 ```bash
-godot --editor --path .
-```
-
-Oder im Godot Project Manager auf **Importieren** klicken und die Datei `project.godot` auswählen.
-
-### Direkt starten
-
-```bash
-godot --path .
+godot --editor --path .          # im Editor öffnen
+godot --path .                   # direkt spielen
+godot --path . -- --units=200    # Lasttest mit 200 Dorfbewohnern
 ```
 
 ---
 
-## 🖥️ Steuerung & Fenster-/Vollbildmodus
+## 🖥️ Steuerung
 
-- **Bewegung:** `WASD` oder **Pfeiltasten**
-- **Pause:** `Esc`
-- **Vollbild ↔ Fenstermodus:** `F11` oder `Alt + Enter`
-
-Der `ScreenModeController` merkt sich beim Wechsel in den Vollbildmodus automatisch die vorherige Fenstergröße (Standard: `1280x720`) und Position und stellt diese beim Zurückwechseln sauber wieder her.
+| Eingabe | Wirkung |
+| --- | --- |
+| Linksklick / Rahmen | auswählen (mit Umschalt erweitern) |
+| Doppelklick | alle gleichen Einheiten im Bild |
+| Rechtsklick | gehen, sammeln, bauen, abliefern |
+| WASD / Pfeiltasten / Bildschirmrand / mittlere Maustaste | scrollen |
+| Mausrad | Zoom |
+| `B`, dann `H` `G` `L` `Z` | Haus, Getreidespeicher, Lagergrube, Dorfzentrum bauen |
+| `C` / `X` | Dorfbewohner ausbilden / Abbruch oder Halt |
+| `H` | Dorfzentrum auswählen |
+| `.` | nächster untätiger Dorfbewohner |
+| `Strg` + `0`–`9` / `0`–`9` | Gruppe festlegen / wählen |
+| `Entf` | ausgewähltes Objekt löschen |
+| `+` / `-` | Spieltempo |
+| `F3` / `Esc` | Pause / Abbrechen und Menü |
+| `F11` oder `Alt + Enter` | Vollbild ↔ Fenster |
 
 ---
 
 ## 🏗️ Projektstruktur
 
 ```text
-FakeOfEmpires/
-├── assets/
-│   ├── audio/                    # Soundeffekte & Musik (.gitkeep)
-│   ├── fonts/                    # Schriftarten (.gitkeep)
-│   ├── materials/                # Materialien & Shader (.gitkeep)
-│   └── sprites/                  # 2D-Texturen & Sprites (.gitkeep)
-├── scenes/
-│   └── main.tscn                 # Hauptszene (2D)
-├── scripts/
-│   ├── main.gd                   # HUD-Verbindung
-│   ├── core/
-│   │   ├── game_state.gd         # Entkoppelte Spiellogik (RefCounted)
-│   │   ├── game_manager.gd       # Zentrales Autoload (Pause, Punkte)
-│   │   └── screen_mode_controller.gd # F11 / Alt+Enter Vollbild-Toggle
-│   └── gameplay/
-│       └── player_controller.gd  # Spielerbewegung mit Delta-Time
-├── tests/
-│   ├── run_tests.gd              # Headless-SceneTree-Testrunner
-│   └── test_game_state.gd        # Unit-Tests für GameState
-├── .editorconfig                 # Einrückungs- und Zeilenendungs-Standards
-├── .gitattributes                # LF-Zeilenenden & Git-LFS-Regeln
-├── .gitignore                    # Godot-Ignores (.godot/, builds/, etc.)
-├── icon.svg                      # Projekt-Icon
-└── project.godot                 # Godot-4-Projektkonfiguration
+scripts/
+├── main.gd        # Spielschleife: feste Simulationsschritte, verbindet alles
+├── core/          # Autoloads: Pause, Tempo, Vollbild
+├── sim/           # Reine Spiellogik ohne Nodes, nur über Befehle steuerbar
+│   └── game_data.gd  # Kosten, Trefferpunkte, Sammelraten
+├── view/          # Darstellung, Kamera, Maus- und Tastatureingabe
+└── ui/            # Bedienleiste und Übersichtskarte
+tools/
+└── render_sprites.gd # Erzeugt alle Grafiken aus einfachen 3D-Formen
+```
+
+Die Simulation läuft mit 20 festen Schritten pro Sekunde. Gleicher Startwert und gleiche Befehle ergeben immer dieselbe Partie. Das ist die Grundlage für Mehrspieler und Aufzeichnungen.
+
+### Grafiken neu erzeugen
+
+```bash
+godot --path . --rendering-method gl_compatibility --script res://tools/render_sprites.gd
 ```
 
 ---

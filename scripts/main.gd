@@ -1,35 +1,56 @@
 extends Node2D
 
-## Connects autoload signals to the German HUD overlay.
+## Runs one match: advances the simulation in fixed ticks and wires up the view.
 
-@onready var _status_label: Label = $HUD/MarginContainer/StatusLabel
+const MAX_TICKS_PER_FRAME: int = 5
+
+var world: SimWorld
+var _accumulator: float = 0.0
+
+@onready var _view: WorldView = $WorldView
+@onready var _camera: CameraController = $Camera
+@onready var _input: PlayerInput = $PlayerInput
+@onready var _hud: Hud = $Hud
 
 
 func _ready() -> void:
-	GameManager.score_changed.connect(_on_score_changed)
-	GameManager.pause_toggled.connect(_on_pause_toggled)
-	ScreenModeController.screen_mode_changed.connect(_on_screen_mode_changed)
-	_update_hud()
+	if GameManager.map_seed == 0:
+		GameManager.map_seed = randi()
+	world = MapGenerator.create_world(GameManager.map_seed, MapGenerator.DEFAULT_SIZE, GameManager.is_nomad)
+	_add_test_units()
+	_view.setup(world)
+	_input.setup(_view, _camera)
+	_hud.setup(_input)
+	_camera.map_size = world.map.size
+	_camera.move_to(Iso.to_screen(world.units.values()[0].position))
 
 
-func _on_score_changed(_new_score: int) -> void:
-	_update_hud()
+func _process(delta: float) -> void:
+	if not GameManager.is_paused:
+		_accumulator += delta * GameManager.speed()
+		var ticks: int = 0
+		while _accumulator >= SimWorld.TICK:
+			_accumulator -= SimWorld.TICK
+			world.tick()
+			ticks += 1
+			if ticks >= MAX_TICKS_PER_FRAME:
+				# Slow down instead of falling further and further behind.
+				_accumulator = 0.0
+	_view.refresh(clampf(_accumulator / SimWorld.TICK, 0.0, 1.0), delta)
 
 
-func _on_pause_toggled(_paused: bool) -> void:
-	_update_hud()
-
-
-func _on_screen_mode_changed(_is_fullscreen: bool) -> void:
-	_update_hud()
-
-
-func _update_hud() -> void:
-	var mode_text: String = "Vollbild" if ScreenModeController.is_fullscreen() else "Fenster"
-	var pause_text: String = "Pausiert" if GameManager.state.is_paused else "Läuft"
-	_status_label.text = (
-		"FakeOfEmpires\n"
-		+ "Bewegung: WASD / Pfeiltasten\n"
-		+ "Vollbild / Fenster: F11 oder Alt+Enter (%s)\n" % mode_text
-		+ "Pause: Esc (%s) | Punkte: %d" % [pause_text, GameManager.state.score]
-	)
+## Load test: "godot --path . -- --units=200" starts with that many villagers.
+func _add_test_units() -> void:
+	for argument: String in OS.get_cmdline_user_args():
+		if not argument.begins_with("--units="):
+			continue
+		var origin: Vector2i = world.units.values()[0].cell()
+		var region: int = world.map.region_at(origin)
+		var missing: int = argument.trim_prefix("--units=").to_int() - world.units.size()
+		var radius: int = 1
+		while missing > 0 and radius < world.map.size:
+			for cell: Vector2i in SimMap.ring(Rect2i(origin, Vector2i.ONE), radius):
+				if missing > 0 and world.map.region_at(cell) == region:
+					world.add_unit(GameData.VILLAGER, 0, Vector2(cell) + Vector2(0.5, 0.5))
+					missing -= 1
+			radius += 1
