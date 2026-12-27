@@ -25,7 +25,6 @@ var _is_build_menu_open: bool = false
 var _needs_rebuild: bool = false
 var _needs_refresh: bool = false
 var _queue_length: int = 0
-var _unit_icons: Dictionary[StringName, Texture2D] = {}
 var _autosave_time: float = AUTOSAVE_SECONDS
 var _notice_time: float = 0.0
 var _stock_labels: Array[Label] = []
@@ -55,7 +54,8 @@ var _button_costs: Dictionary[Button, Array] = {}
 func setup(new_input: PlayerInput) -> void:
 	player_input = new_input
 	world = player_input.world
-	_minimap.setup(player_input)
+	_minimap.setup(player_input.view, player_input.camera)
+	_minimap.ordered.connect(player_input.move_selected_to)
 	for type: int in GameData.RESOURCE_COUNT:
 		var label: Label = Label.new()
 		label.custom_minimum_size.x = 118.0
@@ -91,6 +91,9 @@ func setup(new_input: PlayerInput) -> void:
 	$Menu/Box/Goals.pressed.connect(func() -> void:
 		_menu.hide()
 		_briefing.open(world))
+	if GameManager.is_testing():
+		$Menu/Box/Leave/MainMenu.text = "Zum Karteneditor"
+		$EndScreen/Box/Buttons/Menu.text = "Zum Karteneditor"
 	if world.settings.title != "":
 		$Menu/Box/Restart.text = "Neu beginnen"
 	world.goal_changed.connect(_on_goal_changed)
@@ -281,13 +284,13 @@ func _show_selection() -> void:
 	if entity == null:
 		pass
 	elif entity is SimUnit:
-		_portrait.texture = _unit_icon(entity.kind)
+		_portrait.texture = Icons.unit(entity.kind)
 	elif entity is SimBuilding:
-		_portrait.texture = _building_icon(entity.kind, world.owner_of(entity).age, world.owner_of(entity).civ)
+		_portrait.texture = Icons.building(entity.kind, world.owner_of(entity).age, world.owner_of(entity).civ)
 	elif entity.kind == GameData.CARCASS:
-		_portrait.texture = _unit_icon((entity as SimResource).animal)
+		_portrait.texture = Icons.unit((entity as SimResource).animal)
 	elif entity is SimResource:
-		_portrait.texture = _cropped(WorldView.resource_texture(entity.kind, 0))
+		_portrait.texture = Icons.whole(WorldView.resource_texture(entity.kind, 0))
 	_update_details()
 
 
@@ -388,7 +391,7 @@ func _rebuild_commands() -> void:
 			_add_build_commands()
 			return
 		if has_villager:
-			_add_command(_building_icon(GameData.HOUSE), "Bauen", KEY_B, _open_build_menu.bind(true))
+			_add_command(Icons.building(GameData.HOUSE), "Bauen", KEY_B, _open_build_menu.bind(true))
 		_add_command(null, "Halt", KEY_X, player_input.stop_selected)
 		if units.any(func(id: int) -> bool: return world.stats_of(world.units[id])["attack"] > 0 and world.units[id].kind != GameData.VILLAGER):
 			_add_command(null, "Stellung", KEY_G, player_input.hold_selected).tooltip_text = "Stellung halten: nicht verfolgen (G)"
@@ -424,7 +427,7 @@ func _add_build_commands() -> void:
 		if not world.is_building_available(kind, PlayerInput.PLAYER):
 			missing = _missing_for_building(kind, data)
 		_add_command(
-			_building_icon(current, player.age, player.civ), Texts.name_of(current), entry[1],
+			Icons.building(current, player.age, player.civ), Texts.name_of(current), entry[1],
 			player_input.begin_placing.bind(kind), player.stats(current)["cost"], missing
 		)
 	_add_command(null, "Zurück", KEY_B, _open_build_menu.bind(false))
@@ -451,7 +454,7 @@ func _add_production_commands(building: SimBuilding) -> void:
 		var missing: String = "" if world.is_unit_available(kind, PlayerInput.PLAYER) else Texts.name_of(data["requires"])
 		var key: Key = KEY_C if kind == GameData.VILLAGER else keys.pop_front()
 		_add_command(
-			_unit_icon(current), "%s ausbilden" % Texts.name_of(current), key,
+			Icons.unit(current), "%s ausbilden" % Texts.name_of(current), key,
 			player_input.train.bind(kind), player.stats(current)["cost"], missing
 		)
 	for tech: StringName in GameData.TECHS:
@@ -528,35 +531,8 @@ func _add_badge(button: Button, text: String) -> void:
 
 func _tech_icon(path: String) -> Texture2D:
 	if path.begins_with("units/"):
-		return _unit_icon(StringName(path.trim_prefix("units/")))
-	return _cropped(load(WorldView.SPRITES + path + ".png"))
+		return Icons.unit(StringName(path.trim_prefix("units/")))
+	return Icons.whole(load(WorldView.SPRITES + path + ".png"))
 
 
 ## The unit as it stands on the map, without its shadow and the space around it.
-func _unit_icon(kind: StringName) -> Texture2D:
-	if _unit_icons.has(kind):
-		return _unit_icons[kind]
-	var icon: AtlasTexture = AtlasTexture.new()
-	icon.atlas = WorldView.unit_texture(kind)
-	var frame: Rect2 = UnitSprites.region(kind, &"idle", 0, 1)
-	var image: Image = player_input.view.image_of(icon.atlas).get_region(Rect2i(frame))
-	var body: Rect2i = Rect2i()
-	for y: int in image.get_height():
-		for x: int in image.get_width():
-			if image.get_pixel(x, y).a > 0.6:
-				var pixel: Rect2i = Rect2i(x, y, 1, 1)
-				body = pixel if body.size == Vector2i.ZERO else body.merge(pixel)
-	icon.region = Rect2(frame.position + Vector2(body.position), body.size)
-	_unit_icons[kind] = icon
-	return icon
-
-
-func _building_icon(kind: StringName, age: int = GameData.Age.STONE, civ: StringName = &"") -> Texture2D:
-	return _cropped(WorldView.building_texture(kind, age, civ))
-
-
-func _cropped(texture: Texture2D) -> Texture2D:
-	var icon: AtlasTexture = AtlasTexture.new()
-	icon.atlas = texture
-	icon.region = Rect2(player_input.view.image_of(texture).get_used_rect())
-	return icon

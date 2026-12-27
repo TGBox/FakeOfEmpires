@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" path="res://scripts/view/match_sounds.gd" id="sounds"]
 [ext_resource type="Script" path="res://scripts/main.gd" id="main"]
-[ext_resource type="Script" path="res://scripts/view/world_view.gd" id="view"]
+[ext_resource type="PackedScene" path="res://scenes/world_view.tscn" id="view"]
 [ext_resource type="Script" path="res://scripts/view/camera_controller.gd" id="camera"]
 [ext_resource type="Script" path="res://scripts/view/player_input.gd" id="input"]
 [ext_resource type="PackedScene" path="res://scenes/hud.tscn" id="hud"]
@@ -10,23 +10,7 @@
 [node name="Main" type="Node2D"]
 script = ExtResource("main")
 
-[node name="WorldView" type="Node2D" parent="."]
-script = ExtResource("view")
-
-[node name="Ground" type="MeshInstance2D" parent="WorldView"]
-
-[node name="GroundMarks" type="Node2D" parent="WorldView"]
-
-[node name="Flat" type="Node2D" parent="WorldView"]
-
-[node name="Objects" type="Node2D" parent="WorldView"]
-y_sort_enabled = true
-
-[node name="Missiles" type="Node2D" parent="WorldView"]
-
-[node name="Fog" type="MeshInstance2D" parent="WorldView"]
-
-[node name="StatusBars" type="Node2D" parent="WorldView"]
+[node name="WorldView" parent="." instance=ExtResource("view")]
 
 [node name="PlayerInput" type="Node2D" parent="."]
 script = ExtResource("input")

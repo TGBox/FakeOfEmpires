@@ -2,7 +2,8 @@
 
 ## SemVer v0.44.0
 
-- 2026-12-27 (652d7f2): feat(ui): add campaign menu, briefing and goal list
+- 2026-12-27 (418d3a8): refactor(ui): share icons and world view between scenes
+- 2026-12-27 (8243e53): feat(ui): add campaign menu, briefing and goal list
 
 ## SemVer v0.43.0
 

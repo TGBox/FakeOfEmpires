@@ -159,6 +159,18 @@ func _ground_mesh() -> ArrayMesh:
 	return mesh
 
 
+## Call this after the terrain or the hills have been edited.
+func refresh_ground() -> void:
+	_build_terrain()
+	for group: Dictionary in [world.resources, world.buildings, world.units]:
+		for entity: SimEntity in group.values():
+			_on_entity_changed(entity)
+	for id: int in _sprites:
+		var entity: SimEntity = world.get_entity(id)
+		if not entity is SimUnit:
+			_place(_sprites[id], Iso.from_flat(_sprites[id].position))
+
+
 func _build_fog() -> void:
 	_fog.visible = vision != null
 	if vision == null:
