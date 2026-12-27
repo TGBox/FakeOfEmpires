@@ -1,8 +1,12 @@
 # Changelog
 
+## SemVer v0.49.0
+
+- 2026-12-27 (28e9131): feat(ui): add multiplayer lobby and chat
+
 ## SemVer v0.48.0
 
-- 2026-12-27 (10fcfff): feat(network): add multiplayer with synchronised turns
+- 2026-12-27 (02f6109): feat(network): add multiplayer with synchronised turns
 
 ## SemVer v0.47.0
 

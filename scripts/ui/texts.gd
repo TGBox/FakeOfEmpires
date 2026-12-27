@@ -249,8 +249,14 @@ static func civ_name(civ: StringName) -> String:
 	return CIVS[civ][0] if CIVS.has(civ) else "Alle Technologien"
 
 
+## Names of the people in a network match.
+static var player_names: Array[String] = []
+
+
 static func player_name(player: int) -> String:
-	return "Du" if player == 0 else "Computer %d" % player
+	if player == PlayerInput.local_player:
+		return "Du"
+	return player_names[player] if player < player_names.size() else "Computer %d" % player
 
 
 ## Name of a unit, building, resource or technology.

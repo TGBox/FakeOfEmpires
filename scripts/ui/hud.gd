@@ -15,6 +15,8 @@ const PRODUCTION_KEYS: Array[Key] = [
 	KEY_Q, KEY_E, KEY_R, KEY_T, KEY_F, KEY_G, KEY_V, KEY_Z, KEY_U, KEY_I, KEY_O, KEY_P, KEY_J, KEY_K, KEY_L, KEY_M, KEY_N,
 ]
 const COLUMNS: int = 9
+const MESSAGE_LINES: int = 6
+const MESSAGE_SECONDS: float = 10.0
 const AUTOSAVE_SECONDS: float = 300.0
 
 var player_input: PlayerInput
@@ -22,6 +24,7 @@ var world: SimWorld
 
 var _is_build_menu_open: bool = false
 ## Which commands are possible has changed, or the selected things themselves.
+var _messages: Array[String] = []
 var _needs_rebuild: bool = false
 var _needs_refresh: bool = false
 var _queue_length: int = 0
@@ -48,6 +51,8 @@ var _button_costs: Dictionary[Button, Array] = {}
 @onready var _tribute_dialog: TributeDialog = $TributeDialog
 @onready var _briefing: Briefing = $Briefing
 @onready var _goals: Label = $Goals
+@onready var _chat: LineEdit = $Chat
+@onready var _message_label: Label = $Messages
 @onready var _countdowns: Label = $Countdowns
 
 
@@ -97,6 +102,14 @@ func setup(new_input: PlayerInput) -> void:
 	if world.settings.title != "":
 		$Menu/Box/Restart.text = "Neu beginnen"
 	world.goal_changed.connect(_on_goal_changed)
+	NetworkManager.message.connect(_on_message)
+	_chat.text_submitted.connect(func(text: String) -> void:
+		NetworkManager.chat(text)
+		_close_chat())
+	if NetworkManager.is_playing:
+		$Menu/Box/Restart.hide()
+		$Menu/Box/Files/Load.hide()
+		$EndScreen/Box/Buttons/Again.hide()
 	_menu.hide()
 	_notice.hide()
 	if world.tick_count == 0 and world.settings.title != "":
@@ -108,7 +121,7 @@ func setup(new_input: PlayerInput) -> void:
 func _process(delta: float) -> void:
 	if world == null:
 		return
-	var player: SimPlayer = world.players[PlayerInput.PLAYER]
+	var player: SimPlayer = world.players[PlayerInput.local_player]
 	for type: int in GameData.RESOURCE_COUNT:
 		_stock_labels[type].text = "%s: %d" % [Texts.RESOURCES[type], player.stock[type]]
 	_population.text = "Bevölkerung: %d/%d" % [player.population, player.population_limit()]
@@ -132,7 +145,7 @@ func _process(delta: float) -> void:
 
 func _update_status() -> void:
 	var speed: String = ("%.1f" % GameManager.speed()).replace(".", ",")
-	_status.text = "%s   (%s)" % [Texts.AGES[world.players[PlayerInput.PLAYER].age], "Pause" if GameManager.is_paused else "Tempo " + speed]
+	_status.text = "%s   (%s)" % [Texts.AGES[world.players[PlayerInput.local_player].age], "Pause" if GameManager.is_paused else "Tempo " + speed]
 
 
 func _save_as(name: String) -> void:
@@ -181,14 +194,14 @@ func _on_countdown_started(reason: StringName, team: int) -> void:
 
 
 func _on_player_defeated(player: int) -> void:
-	if player != PlayerInput.PLAYER:
+	if player != PlayerInput.local_player:
 		_announce("%s ist besiegt." % Texts.player_name(player))
 	elif world.winner_team < 0:
 		_end_screen.open(world, false, &"defeat")
 
 
 func _on_match_finished(team: int, reason: StringName) -> void:
-	_end_screen.open(world, team == world.players[PlayerInput.PLAYER].team, reason)
+	_end_screen.open(world, team == world.players[PlayerInput.local_player].team, reason)
 
 
 func _show_menu(is_open: bool) -> void:
@@ -197,7 +210,7 @@ func _show_menu(is_open: bool) -> void:
 
 
 func _on_notice(player: int, key: StringName) -> void:
-	if player == PlayerInput.PLAYER:
+	if player == PlayerInput.local_player:
 		_announce(Texts.NOTICES[key])
 
 
@@ -207,7 +220,7 @@ func _announce(text: String) -> void:
 
 
 func _on_tech_completed(player: int, tech: StringName) -> void:
-	if player != PlayerInput.PLAYER:
+	if player != PlayerInput.local_player:
 		return
 	_needs_rebuild = true
 	if GameData.TECHS[tech]["effects"].any(func(effect: Dictionary) -> bool: return effect.has("advance")):
@@ -226,15 +239,18 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if key.keycode == KEY_ESCAPE:
 		_on_escape()
 	elif key.keycode == KEY_F3 and not _menu.visible:
-		GameManager.set_paused(not GameManager.is_paused)
+		GameManager.toggle_pause()
 	elif key.keycode == KEY_F5:
 		_save_as(SaveStore.QUICKSAVE)
-	elif key.keycode == KEY_F9:
+	elif key.keycode == KEY_F9 and not NetworkManager.is_playing:
 		_quickload()
 	elif key.keycode in [KEY_KP_ADD, KEY_PLUS, KEY_EQUAL]:
 		GameManager.change_speed(1)
 	elif key.keycode in [KEY_KP_SUBTRACT, KEY_MINUS]:
 		GameManager.change_speed(-1)
+	elif key.keycode in [KEY_ENTER, KEY_KP_ENTER] and NetworkManager.is_playing:
+		_chat.show()
+		_chat.grab_focus()
 	elif _hotkeys.has(key.keycode):
 		_hotkeys[key.keycode].pressed.emit()
 	elif key.keycode == KEY_H:
@@ -246,7 +262,27 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
+func _close_chat() -> void:
+	_chat.clear()
+	_chat.release_focus()
+	_chat.hide()
+
+
+## The last lines stay on the screen for a while.
+func _on_message(text: String) -> void:
+	_messages.append(text)
+	if _messages.size() > MESSAGE_LINES:
+		_messages.pop_front()
+	_message_label.text = "\n".join(PackedStringArray(_messages))
+	get_tree().create_timer(MESSAGE_SECONDS).timeout.connect(func() -> void:
+		_messages.pop_front()
+		_message_label.text = "\n".join(PackedStringArray(_messages)))
+
+
 func _on_escape() -> void:
+	if _chat.visible:
+		_close_chat()
+		return
 	if _end_screen.visible:
 		return
 	if _briefing.visible:
@@ -350,7 +386,7 @@ func _update_building_details(building: SimBuilding) -> void:
 		_details.text = _relic_owner(building)
 		return
 	_details.text = "Trefferpunkte: %d/%d\n%s" % [ceili(building.hp), building.max_hp, _combat_line(building)]
-	if building.player != PlayerInput.PLAYER:
+	if building.player != PlayerInput.local_player:
 		return
 	if building.queue.size() != _queue_length:
 		_queue_length = building.queue.size()
@@ -416,7 +452,7 @@ func _add_trade_commands(ship: SimUnit) -> void:
 
 
 func _add_build_commands() -> void:
-	var player: SimPlayer = world.players[PlayerInput.PLAYER]
+	var player: SimPlayer = world.players[PlayerInput.local_player]
 	for entry: Array in BUILD_MENU:
 		var kind: StringName = entry[0]
 		var data: Dictionary = GameData.BUILDINGS[kind].merged(GameData.BUILDING_DEFAULTS)
@@ -424,7 +460,7 @@ func _add_build_commands() -> void:
 			continue
 		var current: StringName = player.current_kind(kind)
 		var missing: String = ""
-		if not world.is_building_available(kind, PlayerInput.PLAYER):
+		if not world.is_building_available(kind, PlayerInput.local_player):
 			missing = _missing_for_building(kind, data)
 		_add_command(
 			Icons.building(current, player.age, player.civ), Texts.name_of(current), entry[1],
@@ -434,24 +470,24 @@ func _add_build_commands() -> void:
 
 
 func _missing_for_building(kind: StringName, data: Dictionary) -> String:
-	if data["requires"] != &"" and not world.players[PlayerInput.PLAYER].techs.has(data["requires"]):
+	if data["requires"] != &"" and not world.players[PlayerInput.local_player].techs.has(data["requires"]):
 		return "%s (%s)" % [Texts.name_of(data["requires"]), Texts.name_of(GameData.TECHS[data["requires"]]["at"])]
 	if kind == GameData.TOWN_CENTER:
 		return Texts.name_of(&"government_center")
-	if not world.has_building(GameData.TOWN_CENTER, PlayerInput.PLAYER):
+	if not world.has_building(GameData.TOWN_CENTER, PlayerInput.local_player):
 		return Texts.name_of(GameData.TOWN_CENTER)
 	return Texts.name_of(data["needs"])
 
 
 func _add_production_commands(building: SimBuilding) -> void:
-	var player: SimPlayer = world.players[PlayerInput.PLAYER]
+	var player: SimPlayer = world.players[PlayerInput.local_player]
 	var keys: Array[Key] = PRODUCTION_KEYS.duplicate()
 	for kind: StringName in player.stats(building.kind)["trains"]:
 		var data: Dictionary = player.stats(kind)
 		if player.age < data["age"] or player.missing.has(kind) or player.missing.has(data["requires"]):
 			continue
 		var current: StringName = player.current_kind(kind)
-		var missing: String = "" if world.is_unit_available(kind, PlayerInput.PLAYER) else Texts.name_of(data["requires"])
+		var missing: String = "" if world.is_unit_available(kind, PlayerInput.local_player) else Texts.name_of(data["requires"])
 		var key: Key = KEY_C if kind == GameData.VILLAGER else keys.pop_front()
 		_add_command(
 			Icons.unit(current), "%s ausbilden" % Texts.name_of(current), key,
@@ -459,10 +495,10 @@ func _add_production_commands(building: SimBuilding) -> void:
 		)
 	for tech: StringName in GameData.TECHS:
 		var data: Dictionary = GameData.TECHS[tech]
-		if data["at"] != building.kind or not world.is_tech_visible(tech, PlayerInput.PLAYER):
+		if data["at"] != building.kind or not world.is_tech_visible(tech, PlayerInput.local_player):
 			continue
 		var missing: String = ""
-		if not world.is_tech_available(tech, PlayerInput.PLAYER):
+		if not world.is_tech_available(tech, PlayerInput.local_player):
 			missing = _missing_for_tech(data)
 		var text: Array = Texts.TECHS[tech]
 		var button: Button = _add_command(

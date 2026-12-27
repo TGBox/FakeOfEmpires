@@ -84,11 +84,11 @@ func _repaint() -> void:
 
 
 func _unit_color(unit: SimUnit) -> Color:
-	if unit.kind == GameData.ARTIFACT and unit.player != PlayerInput.PLAYER:
+	if unit.kind == GameData.ARTIFACT and unit.player != PlayerInput.local_player:
 		return RELIC_COLOR
 	if unit.player == GameData.NATURE:
 		return ANIMAL_COLOR
-	return Color.WHITE if unit.player == PlayerInput.PLAYER else WorldView.PLAYER_COLORS[unit.player].lightened(0.35)
+	return Color.WHITE if unit.player == PlayerInput.local_player else WorldView.PLAYER_COLORS[unit.player].lightened(0.35)
 
 
 ## Call this after the terrain has changed.

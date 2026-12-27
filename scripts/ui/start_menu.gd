@@ -14,6 +14,7 @@ var _revealed: CheckBox = CheckBox.new()
 
 @onready var _form: GridContainer = $Panel/Box/Form
 @onready var _campaigns: CampaignMenu = $CampaignMenu
+@onready var _network: NetworkMenu = $NetworkMenu
 @onready var _scenarios: LoadDialog = $Scenarios
 @onready var _load_dialog: LoadDialog = $LoadDialog
 
@@ -44,6 +45,13 @@ func _ready() -> void:
 	$Panel/Box/Buttons/Campaign.pressed.connect(_campaigns.open)
 	$Panel/Box/Buttons/Scenario.pressed.connect(_scenarios.open)
 	_scenarios.chosen.connect(func(name: String) -> void: GameManager.start_scenario(name))
+	$Panel/Box/Buttons/Network.pressed.connect(func() -> void:
+		_store_choices()
+		_network.open(_summary()))
+	_network.start_requested.connect(func(computers: int, are_allied: bool) -> void:
+		var settings: MatchSettings = _read_settings()
+		_fit_size(settings, NetworkManager.members.size() + computers)
+		NetworkManager.start(settings, computers, are_allied))
 	$Panel/Box/Buttons/Editor.pressed.connect(GameManager.open_editor)
 	$Panel/Box/Buttons/Quit.pressed.connect(func() -> void: get_tree().quit())
 	if Array(OS.get_cmdline_user_args()).any(func(argument: String) -> bool: return argument.begins_with("--units=")):
@@ -101,10 +109,22 @@ func _read_settings() -> MatchSettings:
 	settings.civs.fill(CivData.RANDOM)
 	if _choices["Deine Zivilisation"].selected > 0:
 		settings.civs[0] = CivData.CIVS.keys()[_choices["Deine Zivilisation"].selected - 1]
-	# Everybody needs room to live.
-	var smallest: int = 0 if opponents < 3 else (1 if opponents < 4 else 2)
-	settings.map_size = MatchSettings.SIZES[maxi(_choices["Kartengröße"].selected, smallest)]
+	_fit_size(settings, opponents + 1)
 	return settings
+
+
+## Everybody needs room to live.
+func _fit_size(settings: MatchSettings, players: int) -> void:
+	var smallest: int = 0 if players < 4 else (1 if players < 5 else 2)
+	settings.map_size = MatchSettings.SIZES[maxi(_choices["Kartengröße"].selected, smallest)]
+
+
+## What others see in the lobby.
+func _summary() -> String:
+	var parts: PackedStringArray = []
+	for title: String in ["Karte", "Kartengröße", "Startzeitalter", "Rohstoffe", "Siegbedingung", "Schwierigkeit"]:
+		parts.append("%s: %s" % [title, _choices[title].get_item_text(_choices[title].selected)])
+	return "   ".join(parts.slice(0, 3)) + "\n" + "   ".join(parts.slice(3))
 
 
 func _store_choices() -> void:
