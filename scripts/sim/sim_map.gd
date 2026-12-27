@@ -10,6 +10,9 @@ const NEIGHBOURS: Array[Vector2i] = [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.DOW
 
 var size: int
 var terrain: PackedByteArray = PackedByteArray()
+## Elevation of every tile corner, so there is one more per row than tiles.
+## Neighbouring corners never differ by more than one step.
+var heights: PackedByteArray = PackedByteArray()
 ## Entity id standing on each tile, 0 when free.
 var occupant: PackedInt32Array = PackedInt32Array()
 
@@ -23,6 +26,7 @@ var _regions_dirty: Array[bool] = [true, true]
 func _init(map_size: int) -> void:
 	size = map_size
 	terrain.resize(size * size)
+	heights.resize((size + 1) * (size + 1))
 	occupant.resize(size * size)
 	_is_passable.resize(size * size)
 	for layer: int in 2:
@@ -53,6 +57,30 @@ func is_walkable(cell: Vector2i, layer: int = 0) -> bool:
 
 func terrain_at(cell: Vector2i) -> int:
 	return terrain[index(cell)]
+
+
+## Elevation in steps at any point of the map.
+func height_at(point: Vector2) -> float:
+	var x: int = clampi(floori(point.x), 0, size - 1)
+	var y: int = clampi(floori(point.y), 0, size - 1)
+	var row: int = y * (size + 1) + x
+	var a: int = heights[row]
+	var b: int = heights[row + 1]
+	var c: int = heights[row + size + 1]
+	var d: int = heights[row + size + 2]
+	if a == b and b == c and c == d:
+		return a
+	var inside: Vector2 = (point - Vector2(x, y)).clamp(Vector2.ZERO, Vector2.ONE)
+	return lerpf(lerpf(a, b, inside.x), lerpf(c, d, inside.x), inside.y)
+
+
+func is_flat(rect: Rect2i) -> bool:
+	var level: int = heights[rect.position.y * (size + 1) + rect.position.x]
+	for y: int in range(rect.position.y, rect.end.y + 1):
+		for x: int in range(rect.position.x, rect.end.x + 1):
+			if heights[y * (size + 1) + x] != level:
+				return false
+	return true
 
 
 func occupant_at(cell: Vector2i) -> int:
@@ -113,6 +141,10 @@ func region_at(cell: Vector2i, layer: int = 0) -> int:
 	if _regions_dirty[layer]:
 		_rebuild_regions(layer)
 	return _regions[layer][index(cell)] if in_bounds(cell) else 0
+
+
+func region_size(region: int, layer: int) -> int:
+	return _regions[layer].count(region)
 
 
 func _rebuild_regions(layer: int) -> void:

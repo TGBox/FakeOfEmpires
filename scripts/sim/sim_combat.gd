@@ -5,6 +5,8 @@ extends RefCounted
 ## and work on the world they are given.
 
 const ALARM_PAUSE_TICKS: int = 15 * SimWorld.TICKS_PER_SECOND
+const HILL_ADVANTAGE: float = 0.9
+const HILL_CHANCE: float = 0.25
 const MELEE_REACH: float = 0.75
 const SEARCH_TICKS: int = 10
 const CHANT_SECONDS: float = 1.5
@@ -136,7 +138,7 @@ static func update_attack(world: SimWorld, unit: SimUnit) -> void:
 	elif stats["area"] > 0.0:
 		_trample(world, unit, target, stats)
 	else:
-		strike(world, target, unit.id, unit.player, stats["attack"], stats["bonus"], stats["multiplier"], false)
+		strike(world, target, unit.id, unit.player, _from_above(world, unit.position, target, stats["attack"]), stats["bonus"], stats["multiplier"], false)
 
 
 ## War elephants hurt every enemy around them.
@@ -149,6 +151,13 @@ static func _trample(world: SimWorld, unit: SimUnit, target: SimEntity, stats: D
 
 
 ## Damage is attack minus armour, but at least one hit point.
+## Fighters on higher ground sometimes strike three times as hard (approx.).
+static func _from_above(world: SimWorld, from: Vector2, target: SimEntity, attack: int) -> int:
+	if world.map.height_at(from) - world.map.height_at(center_of(target)) < HILL_ADVANTAGE:
+		return attack
+	return attack * 3 if world.rng.randf() < HILL_CHANCE else attack
+
+
 static func strike(world: SimWorld, target: SimEntity, attacker_id: int, attacker_player: int, attack: int, bonus: Dictionary, multiplier: Dictionary, is_piercing: bool) -> void:
 	if world.get_entity(target.id) == null or target.kind in GameData.RELICS:
 		return
@@ -211,7 +220,7 @@ static func shoot(world: SimWorld, shooter: SimEntity, from: Vector2, target: Si
 	missile.shooter_id = shooter.id
 	missile.player = shooter.player
 	missile.target_id = target.id
-	missile.attack = stats["attack"]
+	missile.attack = _from_above(world, from, target, stats["attack"])
 	missile.area = stats.get("area", 0.0)
 	missile.bonus = stats.get("bonus", {})
 	missile.multiplier = stats.get("multiplier", {})

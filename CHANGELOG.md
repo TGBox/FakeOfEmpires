@@ -1,8 +1,12 @@
 # Changelog
 
+## SemVer v0.38.0
+
+- 2026-12-27 (2fde65e): feat(sim): add hills that help fighters on higher ground
+
 ## SemVer v0.37.0
 
-- 2026-12-27 (422f713): feat(ui): add volume sliders to both menus
+- 2026-12-27 (7da6a44): feat(ui): add volume sliders to both menus
 
 ## SemVer v0.36.0
 

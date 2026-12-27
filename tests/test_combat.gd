@@ -221,3 +221,18 @@ func test_attack_alarm_is_not_repeated_at_once() -> bool:
 	for _blow: int in 5:
 		SimCombat.strike(world, house, 0, 0, 5, {}, {}, false)
 	return alarms == [1]
+
+
+func test_higher_ground_strikes_harder() -> bool:
+	var world: SimWorld = SimWorld.new(24, 2)
+	for y: int in 25:
+		for x: int in 25:
+			world.map.heights[y * 25 + x] = clampi(12 - x, 0, 3)
+	var tower: SimBuilding = world.add_building(&"watch_tower", 0, Vector2i(6, 6), true)
+	var target: SimUnit = world.add_unit(&"war_elephant", 1, Vector2(12.6, 7.0))
+	var seen: Dictionary = {}
+	for _shot: int in 60:
+		world.projectiles.clear()
+		SimCombat.shoot(world, tower, tower.center(), target, world.stats_of(tower))
+		seen[world.projectiles[0].attack] = true
+	return seen.has(3) and seen.has(9) and is_equal_approx(world.map.height_at(Vector2(9.5, 3.0)), 2.5) and not world.map.is_flat(Rect2i(8, 3, 3, 3))

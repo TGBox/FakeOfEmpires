@@ -23,6 +23,7 @@ static func to_data(world: SimWorld) -> Dictionary:
 		"rng_seed": world.rng.seed,
 		"rng_state": world.rng.state,
 		"terrain": world.map.terrain,
+		"heights": world.map.heights,
 		"players": players,
 		"units": world.units.values().map(_unit_data),
 		"buildings": world.buildings.values().map(_fields),
@@ -51,6 +52,7 @@ static func from_data(data: Dictionary) -> SimWorld:
 	world.rng.state = data["rng_state"]
 	for index: int in data["terrain"].size():
 		world.map.set_terrain(Vector2i(index % settings.map_size, index / settings.map_size), data["terrain"][index])
+	world.map.heights = data.get("heights", world.map.heights)
 	for index: int in world.players.size():
 		var entry: Dictionary = data["players"][index]
 		if entry.has("vision"):

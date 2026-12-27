@@ -234,7 +234,8 @@ static func building_rect(kind: StringName, cell: Vector2i) -> Rect2i:
 func can_place(kind: StringName, cell: Vector2i) -> bool:
 	var rect: Rect2i = building_rect(kind, cell)
 	if kind != GameData.DOCK:
-		return map.is_free(rect)
+		# Only walls follow the slopes.
+		return map.is_free(rect) and (rect.size.x == 1 or map.is_flat(rect))
 	# Docks stand in the water with one side at the shore.
 	var touches_land: bool = false
 	var touches_water: bool = false
