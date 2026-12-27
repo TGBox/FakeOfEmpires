@@ -1,8 +1,12 @@
 # Changelog
 
+## SemVer v0.10.0
+
+- 2026-12-27 (74cc341): feat(assets): add building sprites
+
 ## SemVer v0.9.0
 
-- 2026-12-27 (0614c01): feat(assets): add unit sprite sheets
+- 2026-12-27 (62055bd): feat(assets): add unit sprite sheets
 
 ## SemVer v0.8.0
 
