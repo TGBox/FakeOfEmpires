@@ -24,6 +24,9 @@ var is_nomad: bool = false
 var is_map_revealed: bool = false
 ## One team number per player; player 0 is the person at the screen.
 var teams: Array[int] = [0, 1]
+## One civilization per player. Players without an entry get the complete
+## technology tree.
+var civs: Array[StringName] = []
 
 
 static func single_player(new_seed: int, size: int = 96) -> MatchSettings:

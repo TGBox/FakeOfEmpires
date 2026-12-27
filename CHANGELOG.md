@@ -1,8 +1,12 @@
 # Changelog
 
+## SemVer v0.29.0
+
+- 2026-12-27 (3352c72): feat(sim): add twelve civilizations with bonuses and missing technologies
+
 ## SemVer v0.28.0
 
-- 2026-12-27 (8782e34): docs: describe full matches, saves and the start menu
+- 2026-12-27 (741e881): docs: describe full matches, saves and the start menu
 - 2026-12-27 (7afcb64): test(core): run single test files by name
 - 2026-12-27 (5dd8b10): feat(ui): save, load and leave matches and show the final score
 

@@ -68,10 +68,20 @@ static func _choose_starts(settings: MatchSettings, rng: RandomNumberGenerator) 
 	return result
 
 
+static func _resolve_civ(settings: MatchSettings, player: int) -> StringName:
+	if settings.civs[player] != CivData.RANDOM:
+		return settings.civs[player]
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = settings.map_seed * 31 + player
+	return CivData.CIVS.keys()[rng.randi_range(0, CivData.CIVS.size() - 1)]
+
+
 static func _equip_player(world: SimWorld, player: int, start: Vector2i) -> void:
 	var settings: MatchSettings = world.settings
 	var owner: SimPlayer = world.players[player]
 	owner.team = settings.teams[player]
+	if player < settings.civs.size():
+		owner.choose_civ(_resolve_civ(settings, player))
 	owner.stock.assign(MatchSettings.STOCKS[settings.stock])
 	owner.is_computer = player > 0
 	if not owner.is_computer:

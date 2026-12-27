@@ -6,6 +6,10 @@ extends RefCounted
 var stock: Array[int] = [0, 0, 0, 0]
 ## Players of the same team never fight each other.
 var team: int = 0
+## Empty for a player with the complete technology tree.
+var civ: StringName = &""
+## Units, buildings and technologies the civilization does not have.
+var missing: Dictionary[StringName, bool] = {}
 var is_computer: bool = false
 var is_defeated: bool = false
 ## Only kept for people, not for computer players.
@@ -30,6 +34,9 @@ var farm_food: int = GameData.FARM_FOOD
 var build_speed: float = 1.0
 var faith_rate: float = 2.0
 var conversion_bonus: float = 0.0
+## Hunting speed on top of the usual food rate.
+var hunt_rate: float = 1.0
+var has_coinage: bool = false
 var has_writing: bool = false
 var has_ballistics: bool = false
 var has_siegecraft: bool = false
@@ -65,26 +72,40 @@ func apply_tech(tech: StringName) -> void:
 	techs[tech] = true
 	researching.erase(tech)
 	for effect: Dictionary in GameData.TECHS[tech]["effects"]:
-		if effect.has("advance"):
-			age = effect["advance"]
-		if effect.has("upgrade"):
-			_upgrades.merge(effect["upgrade"])
-		if effect.has("gather"):
-			gather_rate[effect["gather"]] += effect["rate"]
-			gather_carry[effect["gather"]] += effect["carry"]
-		if effect.has("player"):
-			for field: String in effect["player"]:
-				var value: Variant = effect["player"][field]
-				set(field, value if value is bool else get(field) + value)
-		if effect.has("tags"):
-			_change_stats(effect)
+		_apply_effect(effect)
+
+
+func choose_civ(new_civ: StringName) -> void:
+	civ = new_civ
+	if not CivData.CIVS.has(civ):
+		return
+	for item: StringName in CivData.CIVS[civ]["missing"]:
+		missing[item] = true
+	for effect: Dictionary in CivData.CIVS[civ]["effects"]:
+		_apply_effect(effect)
+
+
+func _apply_effect(effect: Dictionary) -> void:
+	if effect.has("advance"):
+		age = effect["advance"]
+	if effect.has("upgrade"):
+		_upgrades.merge(effect["upgrade"])
+	if effect.has("gather"):
+		gather_rate[effect["gather"]] += effect["rate"]
+		gather_carry[effect["gather"]] += effect["carry"]
+	if effect.has("player"):
+		for field: String in effect["player"]:
+			var value: Variant = effect["player"][field]
+			set(field, value if value is bool else get(field) + value)
+	if effect.has("tags") or effect.has("kinds"):
+		_change_stats(effect)
 
 
 func _change_stats(effect: Dictionary) -> void:
 	for kind: StringName in _stats:
 		var entry: Dictionary = _stats[kind]
-		var is_affected: bool = false
-		for tag: StringName in effect["tags"]:
+		var is_affected: bool = kind in effect.get("kinds", [])
+		for tag: StringName in effect.get("tags", []):
 			is_affected = is_affected or tag in entry["tags"]
 		if not is_affected:
 			continue
@@ -93,6 +114,10 @@ func _change_stats(effect: Dictionary) -> void:
 			if entry.has(key) and (key != "attack" or entry["attack"] > 0):
 				entry[key] += effect["add"][key]
 		for key: String in effect.get("multiply", {}):
+			if key == "cost":
+				# The table itself is shared by all players.
+				entry[key] = entry[key].map(func(amount: int) -> int: return roundi(amount * effect["multiply"][key]))
+				continue
 			var value: float = entry[key] * effect["multiply"][key]
 			entry[key] = roundi(value) if key == "hp" else value
 
