@@ -1,33 +1,36 @@
 extends Node
 
-## Central game lifecycle autoload managing pause state and score updates.
+## Central autoload for pause state, game speed and the settings of the next match.
 
-signal score_changed(new_score: int)
 signal pause_toggled(paused: bool)
+signal speed_changed(speed: float)
 
-var state: GameState = GameState.new()
+## Same steps as in the original game.
+const SPEEDS: Array[float] = [1.0, 1.5, 2.0]
 
-
-func _ready() -> void:
-	process_mode = Node.PROCESS_MODE_ALWAYS
-
-
-func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("pause"):
-		toggle_pause()
+var is_paused: bool = false
+var speed_index: int = 0
+var map_seed: int = 0
+var is_nomad: bool = false
 
 
-func add_score(points: int) -> void:
-	var updated: int = state.add_score(points)
-	score_changed.emit(updated)
+func set_paused(paused: bool) -> void:
+	if paused != is_paused:
+		is_paused = paused
+		pause_toggled.emit(paused)
 
 
-func reset_score() -> void:
-	state.reset_score()
-	score_changed.emit(state.score)
+func speed() -> float:
+	return SPEEDS[speed_index]
 
 
-func toggle_pause() -> void:
-	var paused: bool = state.toggle_pause()
-	get_tree().paused = paused
-	pause_toggled.emit(paused)
+func change_speed(step: int) -> void:
+	speed_index = clampi(speed_index + step, 0, SPEEDS.size() - 1)
+	speed_changed.emit(speed())
+
+
+func start_match(new_seed: int, nomad: bool) -> void:
+	map_seed = new_seed
+	is_nomad = nomad
+	set_paused(false)
+	get_tree().reload_current_scene()

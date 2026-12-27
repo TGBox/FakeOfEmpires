@@ -10,12 +10,12 @@ jobs:
   godot-check-and-test:
     runs-on: ubuntu-latest
     container:
-      image: barichello/godot-ci:4.4
+      image: barichello/godot-ci:4.8
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          lfs: false
+          lfs: true
 
       - name: Import project resources
         run: godot --headless --editor --quit --path .

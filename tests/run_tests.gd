@@ -3,7 +3,9 @@ extends SceneTree
 ## Lightweight headless test runner executing all test_* methods without external addons.
 
 const TEST_SCRIPTS: Array[String] = [
-	"res://tests/test_game_state.gd",
+	"res://tests/test_sim_map.gd",
+	"res://tests/test_sim_world.gd",
+	"res://tests/test_iso.gd",
 ]
 
 
