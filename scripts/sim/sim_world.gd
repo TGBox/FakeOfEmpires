@@ -31,6 +31,7 @@ const TICKS_PER_SECOND: int = 20
 const TICK: float = 1.0 / TICKS_PER_SECOND
 ## Command that hands a player over to the computer.
 const ABANDON: StringName = &"abandon"
+const HURRY: float = 100.0
 const PATHS_PER_TICK: int = 8
 const SEARCH_RADIUS: int = 12
 const UNIT_SPACING: float = 0.45
@@ -356,6 +357,8 @@ func _execute(command: Dictionary) -> void:
 			var building: SimBuilding = buildings.get(command["building"])
 			if building != null and building.player == player and not building.queue.is_empty():
 				_cancel_last(building)
+		SimCheats.COMMAND:
+			SimCheats.apply(self, player, command["code"])
 		ABANDON:
 			_hand_over(player)
 		&"delete":
@@ -979,7 +982,7 @@ func _update_building(building: SimBuilding) -> void:
 func _construct(building: SimBuilding) -> void:
 	var owner: SimPlayer = owner_of(building)
 	# One villager needs the full time, every further one helps a third (approx.).
-	var speed: float = (building.builders + 2) / 3.0 * owner.build_speed
+	var speed: float = (building.builders + 2) / 3.0 * owner.build_speed * (HURRY if owner.is_hurried else 1.0)
 	var step: float = speed * TICK / owner.stats(building.kind)["build_time"]
 	if building.is_complete:
 		# Repairs cost half of the most important material (approx.).
@@ -1020,7 +1023,7 @@ func queue_time(building: SimBuilding) -> float:
 func _update_queue(building: SimBuilding) -> void:
 	var item: StringName = building.queue[0]
 	var needed: float = queue_time(building)
-	building.train_progress = minf(needed, building.train_progress + TICK)
+	building.train_progress = minf(needed, building.train_progress + TICK * (HURRY if owner_of(building).is_hurried else 1.0))
 	if building.train_progress < needed:
 		return
 	var owner: SimPlayer = owner_of(building)

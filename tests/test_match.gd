@@ -110,3 +110,21 @@ func test_save_store_lists_loads_and_deletes() -> bool:
 	var loaded: SimWorld = SaveStore.load_world(name)
 	SaveStore.delete(name)
 	return is_listed and loaded != null and loaded.units.size() == world.units.size() and not SaveStore.list().has(name)
+
+
+func test_secret_words_of_the_original() -> bool:
+	var world: SimWorld = SimWorld.new(30, 2)
+	world.add_building(GameData.TOWN_CENTER, 0, Vector2i(3, 3), true)
+	world.add_building(GameData.TOWN_CENTER, 1, Vector2i(20, 20), true)
+	world.players[0].vision = SimVision.new()
+	world.players[0].vision.setup(30, false)
+	for text: String in ["Pepperoni Pizza", " NO FOG ", "steroids"]:
+		world.issue({"type": SimCheats.COMMAND, "player": 0, "code": SimCheats.recognise(text)})
+	world.issue({"type": &"train", "player": 0, "building": world.buildings.keys()[0], "kind": GameData.VILLAGER})
+	for _tick: int in 10:
+		world.tick()
+	var has_helped: bool = world.players[0].stock[GameData.Res.FOOD] == 950 and world.players[0].vision.is_visible(Vector2i(29, 29)) and world.units.size() == 1
+	world.issue({"type": SimCheats.COMMAND, "player": 0, "code": "diediedie"})
+	for _tick: int in 25:
+		world.tick()
+	return has_helped and world.winner_team == 0 and SimCheats.recognise("hallo") == "" and not SimCommand.is_valid(world, {"type": SimCheats.COMMAND, "code": "steroids"})

@@ -104,8 +104,9 @@ func setup(new_input: PlayerInput) -> void:
 	world.goal_changed.connect(_on_goal_changed)
 	NetworkManager.message.connect(_on_message)
 	_chat.text_submitted.connect(func(text: String) -> void:
-		NetworkManager.chat(text)
+		_say(text)
 		_close_chat())
+	_chat.placeholder_text = "Nachricht an alle" if NetworkManager.is_playing else "Nachricht"
 	if NetworkManager.is_playing:
 		$Menu/Box/Restart.hide()
 		$Menu/Box/Files/Load.hide()
@@ -248,7 +249,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		GameManager.change_speed(1)
 	elif key.keycode in [KEY_KP_SUBTRACT, KEY_MINUS]:
 		GameManager.change_speed(-1)
-	elif key.keycode in [KEY_ENTER, KEY_KP_ENTER] and NetworkManager.is_playing:
+	elif key.keycode in [KEY_ENTER, KEY_KP_ENTER]:
 		_chat.show()
 		_chat.grab_focus()
 	elif _hotkeys.has(key.keycode):
@@ -260,6 +261,18 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if is_inside_tree():
 		# Loading a match has already taken this scene away.
 		get_viewport().set_input_as_handled()
+
+
+## Alone, only the secret words of the original have an effect.
+func _say(text: String) -> void:
+	if NetworkManager.is_playing:
+		NetworkManager.chat(text)
+		return
+	var code: String = SimCheats.recognise(text)
+	if code != "":
+		world.issue({"type": SimCheats.COMMAND, "player": PlayerInput.local_player, "code": code})
+	if text.strip_edges() != "":
+		_on_message("Du: " + text)
 
 
 func _close_chat() -> void:

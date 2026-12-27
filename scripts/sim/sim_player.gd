@@ -41,6 +41,8 @@ var has_writing: bool = false
 var has_ballistics: bool = false
 var has_siegecraft: bool = false
 var has_monotheism: bool = false
+## Builds, trains and researches at once.
+var is_hurried: bool = false
 ## Tick from which on the next attack is reported.
 var next_alarm: int = 0
 

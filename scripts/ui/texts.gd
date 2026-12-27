@@ -206,7 +206,7 @@ H: Dorfzentrum     Punkt: untätiger Dorfbewohner
 Strg+0–9: Gruppe festlegen, 0–9: Gruppe wählen
 Entf: Auswahl löschen     + / −: Spieltempo
 F5: Schnell speichern     F9: Schnellspeicherung laden
-F3: Pause     F11: Vollbild     Esc: abbrechen / Menü"""
+F3: Pause     F11: Vollbild     Eingabe: Nachricht     Esc: abbrechen / Menü"""
 
 
 ## One line that describes a goal of a scenario.

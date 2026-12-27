@@ -10,6 +10,7 @@ const REASONS: Dictionary = {
 	&"ruins": "durch den Besitz aller Ruinen",
 	&"defeat": "",
 	&"goals": "",
+	&"cheat": "",
 }
 const COLUMNS: Array[String] = ["", "Militär", "Wirtschaft", "Technologie", "Gesamt"]
 

@@ -1,8 +1,12 @@
 # Changelog
 
+## SemVer v0.50.0
+
+- 2026-12-27 (355db7a): feat: add the secret words of the original for solo matches
+
 ## SemVer v0.49.1
 
-- 2026-12-27 (f2fc732): fix(campaign): make late missions fairer after trial runs
+- 2026-12-27 (33f831f): fix(campaign): make late missions fairer after trial runs
 
 ## SemVer v0.49.0
 

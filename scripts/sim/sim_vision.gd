@@ -11,6 +11,8 @@ var size: int = 0
 ## HIDDEN, EXPLORED or VISIBLE for every tile.
 var state: PackedByteArray = PackedByteArray()
 var version: int = 0
+## Sees everything all the time.
+var is_unlimited: bool = false
 
 ## Half width of a circle per row, by radius.
 static var _spans: Dictionary[int, PackedInt32Array] = {}
@@ -20,6 +22,12 @@ func setup(map_size: int, is_revealed: bool) -> void:
 	size = map_size
 	state.resize(size * size)
 	state.fill(EXPLORED if is_revealed else HIDDEN)
+
+
+func explore_all() -> void:
+	for index: int in state.size():
+		state[index] = maxi(state[index], EXPLORED)
+	version += 1
 
 
 func is_visible(cell: Vector2i) -> bool:
@@ -44,6 +52,10 @@ func can_see(entity: SimEntity) -> bool:
 
 ## Looks around for all units and buildings of the given players.
 func update(world: SimWorld, players: Array[int]) -> void:
+	if is_unlimited:
+		state.fill(VISIBLE)
+		version += 1
+		return
 	for index: int in state.size():
 		if state[index] == VISIBLE:
 			state[index] = EXPLORED
