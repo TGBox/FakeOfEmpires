@@ -3,7 +3,7 @@ extends Control
 ## Title screen: settings for a new match, loading and quitting (in German).
 
 const SETTINGS_FILE: String = "user://partie.cfg"
-const MAP_TYPES: Array[String] = ["Binnenland", "Küste", "Kontinent", "Mittelmeer", "Wüste"]
+const MAP_TYPES: Array[String] = ["Binnenland", "Küste", "Kontinent", "Mittelmeer", "Wüste", "Hochland", "Große Inseln", "Kleine Inseln"]
 const SIZES: Array[String] = ["Klein", "Mittel", "Groß", "Riesig"]
 const DIFFICULTIES: Array[String] = ["Am einfachsten", "Einfach", "Mittel", "Schwer", "Am schwersten"]
 const STOCKS: Array[String] = ["Niedrig", "Mittel", "Hoch", "Todesspiel"]

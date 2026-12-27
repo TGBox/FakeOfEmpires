@@ -6,6 +6,8 @@ extends RefCounted
 
 const START_CLEARING: int = 11
 const VILLAGE_CLEARING: int = 5
+const HILL_DISTANCE: int = 12
+const HILL_HEIGHT: int = 4
 const RELIC_COUNT: int = 4
 ## Eight directions on a circle, written out because trigonometry may differ
 ## between computers.
@@ -25,8 +27,9 @@ static func create_world(settings: MatchSettings) -> SimWorld:
 	var starts: Array[Vector2i] = _choose_starts(settings, rng)
 	_paint_terrain(world, starts, settings)
 	for index: int in range(1, starts.size()):
-		if world.map.region_at(starts[index]) != world.map.region_at(starts[index - 1]):
+		if not settings.has_islands() and world.map.region_at(starts[index]) != world.map.region_at(starts[index - 1]):
 			_build_land_bridge(world, starts[index - 1], starts[index])
+	_raise_hills(world, starts, settings)
 	for start: Vector2i in starts:
 		_place_start_resources(world, start, rng)
 	if not settings.is_nomad:
@@ -35,7 +38,7 @@ static func create_world(settings: MatchSettings) -> SimWorld:
 	_place_relics(world, starts, rng)
 	_place_forests(world, starts, rng, settings.map_seed)
 	for index: int in range(1, starts.size()):
-		if world.map.region_at(_ground_near(world, starts[index])) != world.map.region_at(_ground_near(world, starts[index - 1])):
+		if not settings.has_islands() and world.map.region_at(_ground_near(world, starts[index])) != world.map.region_at(_ground_near(world, starts[index - 1])):
 			_clear_path(world, starts[index - 1], starts[index])
 	for _index: int in size / 12:
 		_place_cluster(world, GameData.GOLD_MINE, _random_cell(rng, size), rng.randi_range(4, 7), rng)
@@ -106,11 +109,12 @@ static func _place_relics(world: SimWorld, starts: Array[Vector2i], rng: RandomN
 	if starts.size() < 2 or world.settings.victory != MatchSettings.Victory.STANDARD:
 		return
 	var region: int = world.map.region_at(starts[0] + Vector2i(0, 3))
+	var is_anywhere: bool = world.settings.has_islands()
 	var placed: int = 0
 	for _attempt: int in 400:
 		var cell: Vector2i = _random_cell(rng, world.map.size)
 		var is_near_start: bool = starts.any(func(start: Vector2i) -> bool: return (cell - start).length_squared() < 16 * 16)
-		if is_near_start or world.map.region_at(cell) != region or not world.map.is_free(Rect2i(cell, Vector2i.ONE * 2)):
+		if is_near_start or (not is_anywhere and world.map.region_at(cell) != region) or not world.map.is_free(Rect2i(cell, Vector2i.ONE * 2)) or not world.map.is_flat(Rect2i(cell, Vector2i.ONE * 2)):
 			continue
 		if placed % 2 == 0:
 			world.add_unit(GameData.ARTIFACT, GameData.NATURE, Vector2(cell) + Vector2(0.5, 0.5))
@@ -133,7 +137,7 @@ static func _place_animals(world: SimWorld, starts: Array[Vector2i], rng: Random
 	var region: int = world.map.region_at(_ground_near(world, starts[0]))
 	var direction: Vector2i = [Vector2i(9, 4), Vector2i(-9, 4), Vector2i(4, -9), Vector2i(-4, 9)][rng.randi_range(0, 3)]
 	for start: Vector2i in starts:
-		_place_herd(world, &"gazelle", start + direction, 5, region, rng)
+		_place_herd(world, &"gazelle", start + direction, 5, world.map.region_at(_ground_near(world, start)), rng)
 	for kind: StringName in [&"gazelle", &"gazelle", &"gazelle", &"elephant", &"elephant", &"lion", &"lion", &"lion", &"alligator", &"alligator"]:
 		var spot: Vector2i = _random_cell(rng, world.map.size)
 		if starts.any(func(start: Vector2i) -> bool: return (spot - start).length_squared() < 16 * 16):
@@ -181,6 +185,10 @@ static func _paint_terrain(world: SimWorld, starts: Array[Vector2i], settings: M
 					level += 0.2 - maxf(0.0, outwards - 0.8) * 4.0
 				MatchSettings.MapType.MEDITERRANEAN:
 					level += minf(0.25, Vector2(cell).distance_to(middle) / middle.x * 1.6 - 0.75)
+				MatchSettings.MapType.HIGHLAND:
+					level += 0.25
+				MatchSettings.MapType.LARGE_ISLANDS, MatchSettings.MapType.SMALL_ISLANDS:
+					level = _island_level(cell, starts, _island_radius(settings), level)
 			var is_near_start: bool = false
 			for start: Vector2i in starts:
 				is_near_start = is_near_start or (cell - start).length_squared() < (START_CLEARING + 1) * (START_CLEARING + 1)
@@ -190,6 +198,56 @@ static func _paint_terrain(world: SimWorld, starts: Array[Vector2i], settings: M
 			elif level < 0.06 or dryness.get_noise_2d(x, y) > dry_from:
 				type = SimMap.Terrain.DESERT
 			world.map.set_terrain(cell, type)
+
+
+static func _island_radius(settings: MatchSettings) -> float:
+	var share: float = 0.17 if settings.map_type == MatchSettings.MapType.SMALL_ISLANDS else 0.25
+	# Neighbours need a channel between them.
+	var gap: float = CIRCLE[0].distance_to(CIRCLE[8 / settings.teams.size()]) * settings.map_size * 0.36
+	return minf(settings.map_size * share, gap * 0.5 - 2.5)
+
+
+## Land around every start and now and then a small island in between.
+static func _island_level(cell: Vector2i, starts: Array[Vector2i], radius: float, noise: float) -> float:
+	var distance: float = INF
+	for start: Vector2i in starts:
+		distance = minf(distance, Vector2(cell).distance_to(start))
+	if distance > radius + 5.0:
+		return noise - 0.52
+	return (radius - distance) / 8.0 + (noise - 0.3) * 1.2
+
+
+## Plateaus with gentle slopes, away from water and villages.
+static func _raise_hills(world: SimWorld, starts: Array[Vector2i], settings: MatchSettings) -> void:
+	var map: SimMap = world.map
+	var width: int = map.size + 1
+	var bumps: FastNoiseLite = _noise(settings.map_seed + 3, 0.045)
+	var heights: PackedByteArray = PackedByteArray()
+	heights.resize(width * width)
+	for y: int in width:
+		for x: int in width:
+			var is_low: bool = starts.any(func(start: Vector2i) -> bool: return (Vector2i(x, y) - start).length_squared() < HILL_DISTANCE * HILL_DISTANCE)
+			for corner: Vector2i in [Vector2i(x, y), Vector2i(x - 1, y), Vector2i(x, y - 1), Vector2i(x - 1, y - 1)]:
+				is_low = is_low or not map.in_bounds(corner) or map.terrain_at(corner) == SimMap.Terrain.WATER
+			if not is_low:
+				heights[y * width + x] = clampi(ceili((bumps.get_noise_2d(x, y) - (-0.05 if settings.map_type == MatchSettings.MapType.HIGHLAND else 0.12)) * 12.0), 0, HILL_HEIGHT)
+	# Two sweeps keep every step between neighbours at one or less.
+	for y: int in width:
+		for x: int in width:
+			for offset: Vector2i in [Vector2i(-1, 0), Vector2i(0, -1), Vector2i(-1, -1), Vector2i(1, -1)]:
+				_limit_step(heights, width, Vector2i(x, y), offset)
+	for y: int in range(width - 1, -1, -1):
+		for x: int in range(width - 1, -1, -1):
+			for offset: Vector2i in [Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(-1, 1)]:
+				_limit_step(heights, width, Vector2i(x, y), offset)
+	map.heights = heights
+
+
+static func _limit_step(heights: PackedByteArray, width: int, corner: Vector2i, offset: Vector2i) -> void:
+	var other: Vector2i = corner + offset
+	if other.x >= 0 and other.y >= 0 and other.x < width and other.y < width:
+		var index: int = corner.y * width + corner.x
+		heights[index] = mini(heights[index], heights[other.y * width + other.x] + 1)
 
 
 ## Lays a strip of land so that armies can reach each other.

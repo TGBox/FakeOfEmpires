@@ -16,7 +16,7 @@ func _run(world: SimWorld, seconds: float) -> void:
 
 
 func test_all_players_can_reach_each_other() -> bool:
-	for type: int in MatchSettings.MapType.values():
+	for type: int in MatchSettings.MapType.values().filter(func(value: int) -> bool: return value < MatchSettings.MapType.LARGE_ISLANDS):
 		for count: int in [2, 3, 5, 8]:
 			var settings: MatchSettings = MatchSettings.new()
 			settings.map_seed = type * 10 + count

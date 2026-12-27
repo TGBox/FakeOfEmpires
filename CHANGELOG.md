@@ -1,8 +1,12 @@
 # Changelog
 
+## SemVer v0.39.0
+
+- 2026-12-27 (4057635): feat(map): add hills, highlands and island maps
+
 ## SemVer v0.38.0
 
-- 2026-12-27 (2fde65e): feat(sim): add hills that help fighters on higher ground
+- 2026-12-27 (e62564f): feat(sim): add hills that help fighters on higher ground
 
 ## SemVer v0.37.0
 

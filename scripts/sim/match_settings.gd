@@ -3,7 +3,7 @@ extends RefCounted
 
 ## Everything that is chosen before a match starts.
 
-enum MapType { INLAND, COASTAL, CONTINENTAL, MEDITERRANEAN, DESERT }
+enum MapType { INLAND, COASTAL, CONTINENTAL, MEDITERRANEAN, DESERT, HIGHLAND, LARGE_ISLANDS, SMALL_ISLANDS }
 enum Victory { STANDARD, CONQUEST }
 enum Stock { LOW, MEDIUM, HIGH, DEATHMATCH }
 enum Difficulty { EASIEST, EASY, MEDIUM, HARD, HARDEST }
@@ -27,6 +27,10 @@ var teams: Array[int] = [0, 1]
 ## One civilization per player. Players without an entry get the complete
 ## technology tree.
 var civs: Array[StringName] = []
+
+
+func has_islands() -> bool:
+	return map_type == MapType.LARGE_ISLANDS or map_type == MapType.SMALL_ISLANDS
 
 
 static func single_player(new_seed: int, size: int = 96) -> MatchSettings:
