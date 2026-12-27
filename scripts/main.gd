@@ -20,6 +20,8 @@ func _ready() -> void:
 	if world == null:
 		world = MapGenerator.create_world(GameManager.settings)
 	_add_test_units()
+	if world.tick_count == 0:
+		world.update_vision(true)
 	_view.setup(world)
 	_input.setup(_view, _camera)
 	_hud.setup(_input)

@@ -609,13 +609,13 @@ func tick() -> void:
 	if tick_count % TICKS_PER_SECOND == 0:
 		_rot_carcasses()
 		SimVictory.update(self)
-	_update_vision()
+	update_vision()
 
 
-func _update_vision() -> void:
+func update_vision(is_first: bool = false) -> void:
 	for index: int in players.size():
 		var player: SimPlayer = players[index]
-		if player.vision == null or (tick_count + index) % SimVision.UPDATE_TICKS != 0:
+		if player.vision == null or (not is_first and (tick_count + index) % SimVision.UPDATE_TICKS != 0):
 			continue
 		var watchers: Array[int] = [index]
 		if player.has_writing:

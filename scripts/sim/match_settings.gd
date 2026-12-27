@@ -25,6 +25,8 @@ var campaign: StringName = &""
 var mission: int = 0
 ## Name of the scenario file, if any.
 var scenario: String = ""
+## Players of an edited scenario, see ScenarioBuilder.
+var roster: Array[Dictionary] = []
 ## Title and introduction of a scenario.
 var title: String = ""
 var briefing: String = ""

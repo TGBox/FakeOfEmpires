@@ -1,8 +1,12 @@
 # Changelog
 
+## SemVer v0.45.0
+
+- 2026-12-27 (ce27ee2): feat(editor): add map editing and scenarios to the simulation
+
 ## SemVer v0.44.0
 
-- 2026-12-27 (418d3a8): refactor(ui): share icons and world view between scenes
+- 2026-12-27 (9608a97): refactor(ui): share icons and world view between scenes
 - 2026-12-27 (8243e53): feat(ui): add campaign menu, briefing and goal list
 
 ## SemVer v0.43.0
