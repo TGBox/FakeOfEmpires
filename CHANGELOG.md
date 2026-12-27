@@ -2,7 +2,8 @@
 
 ## SemVer v0.16.0
 
-- 2026-12-27 (24848ff): feat: let the menu start practice matches
+- 2026-12-27 (c28634f): docs: describe ages, combat and new controls
+- 2026-12-27 (bb6b366): feat: let the menu start practice matches
 
 ## SemVer v0.15.0
 

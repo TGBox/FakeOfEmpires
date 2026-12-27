@@ -17,7 +17,7 @@ Ein Echtzeit-Strategiespiel, das sich in Regeln und Optik eng an Age of Empires 
 ### Stand
 
 1. **Spielbarer Kern (umgesetzt):** Zufallskarte, Wegfindung, Sammeln von Nahrung, Holz, Stein und Gold, Dorfzentrum, Haus, Getreidespeicher und Lagergrube, Ausbildung von Dorfbewohnern, Nomadenstart
-2. **Zeitalter und Kampf:** vier Zeitalter, Technologien, Militär, Belagerung, Priester, Schiffe
+2. **Zeitalter und Kampf (umgesetzt):** vier Zeitalter, rund 65 Technologien, 38 Einheiten samt Aufwertungen, Türme, Mauern, Belagerungswaffen, Priester, Schiffe, Jagd, Fischerei, Bauernhöfe, Übungskampf gegen ein Dorf
 3. **Vollständige Partie:** KI-Gegner, Kriegsnebel, Siegbedingungen, Speichern und Laden
 4. **Langzeitspaß:** weitere Zivilisationen, Kampagnen, Karteneditor, Mehrspieler, Ton
 
@@ -39,11 +39,14 @@ godot --path . -- --units=200    # Lasttest mit 200 Dorfbewohnern
 | --- | --- |
 | Linksklick / Rahmen | auswählen (mit Umschalt erweitern) |
 | Doppelklick | alle gleichen Einheiten im Bild |
-| Rechtsklick | gehen, sammeln, bauen, abliefern |
+| Rechtsklick | gehen, sammeln, bauen, reparieren, jagen, angreifen, bekehren, heilen, an Bord gehen |
+| Rechtsklick an Land mit Transportschiff | Truppen ausladen |
 | WASD / Pfeiltasten / Bildschirmrand / mittlere Maustaste | scrollen |
 | Mausrad | Zoom |
-| `B`, dann `H` `G` `L` `Z` | Haus, Getreidespeicher, Lagergrube, Dorfzentrum bauen |
-| `C` / `X` | Dorfbewohner ausbilden / Abbruch oder Halt |
+| `B`, dann Buchstabe auf dem Knopf | Gebäude wählen (`H` Haus, `K` Kaserne, `M` Markt, `T` Turm …) |
+| Mauer: linke Maustaste halten und ziehen | Mauerlinie bauen |
+| Umschalt beim Bauen | mehrere Gebäude hintereinander setzen |
+| `C` / Buchstabe auf dem Knopf / `X` | Dorfbewohner ausbilden / Einheit oder Forschung / Abbruch oder Halt |
 | `H` | Dorfzentrum auswählen |
 | `.` | nächster untätiger Dorfbewohner |
 | `Strg` + `0`–`9` / `0`–`9` | Gruppe festlegen / wählen |
@@ -61,7 +64,9 @@ scripts/
 ├── main.gd        # Spielschleife: feste Simulationsschritte, verbindet alles
 ├── core/          # Autoloads: Pause, Tempo, Vollbild
 ├── sim/           # Reine Spiellogik ohne Nodes, nur über Befehle steuerbar
-│   └── game_data.gd  # Kosten, Trefferpunkte, Sammelraten
+│   ├── game_data.gd  # Einheiten, Gebäude, Technologien, alle Werte
+│   ├── sim_world.gd  # Welt, Befehle, Wirtschaft
+│   └── sim_combat.gd # Kampf, Jagd, Priester
 ├── view/          # Darstellung, Kamera, Maus- und Tastatureingabe
 └── ui/            # Bedienleiste und Übersichtskarte
 tools/
@@ -74,6 +79,7 @@ Die Simulation läuft mit 20 festen Schritten pro Sekunde. Gleicher Startwert un
 
 ```bash
 godot --path . --rendering-method gl_compatibility --script res://tools/render_sprites.gd
+# nur einzelne: ... --script res://tools/render_sprites.gd -- legion temple
 ```
 
 ---
