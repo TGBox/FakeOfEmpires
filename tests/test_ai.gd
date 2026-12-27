@@ -44,3 +44,30 @@ func test_saved_match_continues_identically() -> bool:
 
 func test_foreign_file_is_rejected() -> bool:
 	return SimSave.from_data({"format": -1}) == null and SimSave.read_file("user://test/gibt_es_nicht.sav") == null
+
+
+func test_computer_lands_on_another_island() -> bool:
+	var settings: MatchSettings = MatchSettings.new()
+	settings.map_seed = 7
+	settings.map_size = 72
+	settings.map_type = MatchSettings.MapType.SMALL_ISLANDS
+	settings.difficulty = MatchSettings.Difficulty.HARDEST
+	settings.stock = MatchSettings.Stock.HIGH
+	settings.start_age = GameData.Age.TOOL
+	var world: SimWorld = MapGenerator.create_world(settings)
+	var ai: SimAi = world.ais[0]
+	ai.next_attack_tick = 0
+	world.players[1].stock[GameData.Res.WOOD] = 6000
+	for index: int in 12:
+		world.add_unit(&"axeman", 1, Vector2(world.map.nearest_walkable(Vector2i(ai.home) + Vector2i(index % 4 + 2, index / 4 + 2))) + Vector2(0.5, 0.5))
+	for index: int in 7:
+		world.add_unit(GameData.VILLAGER, 1, Vector2(world.map.nearest_walkable(Vector2i(ai.home) + Vector2i(-3, index - 3))) + Vector2(0.5, 0.5))
+	var village: Vector2 = (world.buildings.values()[0] as SimBuilding).center()
+	for _second: int in 420:
+		_run(world, 1.0)
+		# Labels change whenever the regions are computed again.
+		var island: int = SimAiNavy.ground_region(world, village)
+		for unit: SimUnit in world.units.values():
+			if unit.player == 1 and unit.layer == GameData.Layer.LAND and world.map.region_at(unit.cell()) == island:
+				return true
+	return false

@@ -1,8 +1,12 @@
 # Changelog
 
+## SemVer v0.41.0
+
+- 2026-12-27 (e2a2c13): feat(ai): build fleets, fish and land on other islands
+
 ## SemVer v0.40.0
 
-- 2026-12-27 (ec879b3): feat(view): draw hills with light on their slopes
+- 2026-12-27 (74498e4): feat(view): draw hills with light on their slopes
 
 ## SemVer v0.39.0
 

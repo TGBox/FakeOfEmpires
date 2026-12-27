@@ -51,6 +51,16 @@ var next_scold_tick: int = 0
 ## Counts trained units so that the army becomes a mix.
 var trained: int = 0
 
+## No enemy can be reached on foot.
+var is_cut_off: bool = false
+## Water beside the chosen place for the dock; 0 while none is known.
+var sea_region: int = 0
+var dock_cell: Vector2i = Vector2i.ZERO
+var has_shore: bool = true
+var next_sea_check_tick: int = 0
+var landing: int = SimAiNavy.Landing.NONE
+var landing_tick: int = 0
+
 
 func setup(world: SimWorld, new_player: int, new_difficulty: int, start: Vector2) -> void:
 	player = new_player
@@ -60,6 +70,16 @@ func setup(world: SimWorld, new_player: int, new_difficulty: int, start: Vector2
 	var owner: SimPlayer = world.players[player]
 	for type: int in GameData.RESOURCE_COUNT:
 		owner.stock[type] = roundi(owner.stock[type] * _skill()["stock"])
+
+
+## Soldiers that an attack should have.
+func army_wanted() -> int:
+	return _skill()["army"] + wave * _skill()["growth"]
+
+
+## Open water beside the dock.
+func sea_cell(world: SimWorld) -> Vector2i:
+	return world.map.nearest_walkable(dock_cell, 0, GameData.Layer.WATER)
 
 
 func _skill() -> Dictionary:
@@ -80,12 +100,14 @@ func update(world: SimWorld) -> void:
 	_research(world, owner, state)
 	_train_army(world, owner, state)
 	_command_army(world, owner, state, intruder)
+	SimAiNavy.update(world, self, owner, state)
 
 
 ## Everything this player owns, sorted once per decision.
 func _survey(world: SimWorld) -> Dictionary:
 	var villagers: Array[SimUnit] = []
 	var army: Array[SimUnit] = []
+	var ships: Array[SimUnit] = []
 	for unit: SimUnit in world.units.values():
 		if unit.player != player:
 			continue
@@ -93,6 +115,8 @@ func _survey(world: SimWorld) -> Dictionary:
 			villagers.append(unit)
 		elif unit.layer == GameData.Layer.LAND and unit.kind != GameData.ARTIFACT:
 			army.append(unit)
+		elif unit.layer == GameData.Layer.WATER:
+			ships.append(unit)
 	var buildings: Dictionary[StringName, Array] = {}
 	var sites: Array[SimBuilding] = []
 	var queued: int = 0
@@ -107,7 +131,7 @@ func _survey(world: SimWorld) -> Dictionary:
 		queued += building.queue.size()
 	if buildings.has(GameData.TOWN_CENTER):
 		home = (buildings[GameData.TOWN_CENTER][0] as SimBuilding).center()
-	return {"villagers": villagers, "army": army, "buildings": buildings, "sites": sites, "queued": queued}
+	return {"villagers": villagers, "army": army, "ships": ships, "buildings": buildings, "sites": sites, "queued": queued}
 
 
 func _issue(world: SimWorld, type: StringName, data: Dictionary) -> void:
@@ -171,12 +195,17 @@ func _build(world: SimWorld, owner: SimPlayer, state: Dictionary) -> void:
 		return
 	if state["villagers"].size() < 8:
 		return
+	var needs_field: bool = world.is_building_available(GameData.FARM, player) and _count(state, GameData.FARM) < _wanted_farms(world, owner, state)
+	if needs_field and owner.stock[GameData.Res.FOOD] < 150:
+		# Hunger comes before every new workshop.
+		_place(world, owner, state, GameData.FARM, home, true)
+		return
 	for age: int in owner.age + 1:
 		for kind: StringName in BUILD_ORDER[age]:
 			if _count(state, kind) == 0 and world.is_building_available(kind, player):
 				_place(world, owner, state, kind, home, true)
 				return
-	if world.is_building_available(GameData.FARM, player) and _count(state, GameData.FARM) < _wanted_farms(world, owner, state):
+	if needs_field:
 		_place(world, owner, state, GameData.FARM, home, false)
 		return
 	if owner.age >= GameData.Age.BRONZE and _count(state, &"barracks") < 2:
@@ -295,6 +324,9 @@ func _demand(owner: SimPlayer) -> Array[float]:
 			shares = [0.38, 0.22, 0.1, 0.3]
 	if owner.age < GameData.Age.BRONZE and owner.stock[GameData.Res.WOOD] > 150:
 		shares = [0.85, 0.15, 0.0, 0.0]
+	if is_cut_off:
+		# Ships are made of wood.
+		shares[GameData.Res.WOOD] += 0.15
 	for type: int in GameData.RESOURCE_COUNT:
 		# Plenty of something means that others are needed more.
 		if owner.stock[type] > 1200:
@@ -449,6 +481,8 @@ func _train_army(world: SimWorld, owner: SimPlayer, state: Dictionary) -> void:
 
 func _command_army(world: SimWorld, owner: SimPlayer, state: Dictionary, intruder: SimUnit) -> void:
 	var army: Array[SimUnit] = state["army"]
+	if is_cut_off:
+		army = _command_landed(world, army)
 	if intruder != null:
 		var guards: Array[int] = []
 		for unit: SimUnit in army:
@@ -461,9 +495,11 @@ func _command_army(world: SimWorld, owner: SimPlayer, state: Dictionary, intrude
 	var is_desperate: bool = state["villagers"].size() < 2 and owner.stock[GameData.Res.FOOD] < 50
 	if is_attacking and army.size() < 3:
 		is_attacking = false
-	if is_desperate and not army.is_empty():
+	if is_cut_off:
+		is_attacking = false
+	elif is_desperate and not army.is_empty():
 		is_attacking = true
-	elif not is_attacking and army.size() >= _skill()["army"] + wave * _skill()["growth"] and world.tick_count >= next_attack_tick:
+	elif not is_attacking and army.size() >= army_wanted() and world.tick_count >= next_attack_tick:
 		is_attacking = true
 		wave += 1
 		next_attack_tick = world.tick_count + _skill()["patience"] / 3 * SimWorld.TICKS_PER_SECOND
@@ -476,7 +512,7 @@ func _command_army(world: SimWorld, owner: SimPlayer, state: Dictionary, intrude
 	if resting.is_empty():
 		return
 	if is_attacking:
-		var target: SimEntity = _find_target(world, center / resting.size())
+		var target: SimEntity = _find_target(world, center / resting.size(), world.map.region_at(world.units[resting[0]].cell()))
 		if target != null:
 			_issue(world, &"interact", {"units": resting, "target": target.id})
 	else:
@@ -485,6 +521,21 @@ func _command_army(world: SimWorld, owner: SimPlayer, state: Dictionary, intrude
 		var late: Array[int] = resting.filter(func(id: int) -> bool: return world.units[id].position.distance_to(rally) > 6.0)
 		if not late.is_empty():
 			_issue(world, &"move", {"units": late, "position": rally})
+
+
+## Soldiers on foreign islands attack on their own. Returns those at home.
+func _command_landed(world: SimWorld, army: Array[SimUnit]) -> Array[SimUnit]:
+	var region: int = SimAiNavy.ground_region(world, home)
+	var at_home: Array[SimUnit] = []
+	for unit: SimUnit in army:
+		var here: int = world.map.region_at(unit.cell())
+		if here == region or here == 0:
+			at_home.append(unit)
+		elif unit.is_idle():
+			var target: SimEntity = _find_target(world, unit.position, here)
+			if target != null:
+				_issue(world, &"interact", {"units": [unit.id], "target": target.id})
+	return at_home
 
 
 ## Enemy fighters close to one of our buildings.
@@ -497,20 +548,21 @@ func _find_intruder(world: SimWorld) -> SimUnit:
 	return null
 
 
-## Wonders come first, then whatever is closest to the army.
-func _find_target(world: SimWorld, from: Vector2) -> SimEntity:
+## Wonders come first, then whatever is closest to the army. A region limits
+## the search to one piece of land.
+func _find_target(world: SimWorld, from: Vector2, region: int) -> SimEntity:
 	var best: SimEntity = null
 	var best_score: float = INF
 	for building: SimBuilding in world.buildings.values():
 		if building.player < 0 or not world.is_hostile(player, building.player) or world.has_tag(building, &"wall"):
 			continue
 		var score: float = building.center().distance_to(from) - (1000.0 if building.kind == GameData.WONDER else 0.0)
-		if score < best_score:
+		if score < best_score and (region == 0 or SimAiNavy.ground_region(world, building.center()) == region):
 			best = building
 			best_score = score
 	if best != null:
 		return best
 	for unit: SimUnit in world.units.values():
-		if unit.player >= 0 and world.is_hostile(player, unit.player) and unit.layer == GameData.Layer.LAND and unit.kind != GameData.ARTIFACT:
+		if unit.player >= 0 and world.is_hostile(player, unit.player) and unit.layer == GameData.Layer.LAND and unit.kind != GameData.ARTIFACT and (region == 0 or world.map.region_at(unit.cell()) == region):
 			return unit
 	return null
