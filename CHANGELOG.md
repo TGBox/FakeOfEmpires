@@ -1,8 +1,12 @@
 # Changelog
 
+## SemVer v0.19.0
+
+- 2026-12-27 (6d8c9b7): feat(sim): add conquest, wonder, artifact and ruins victories
+
 ## SemVer v0.18.0
 
-- 2026-12-27 (2313ac2): feat(sim): track what every player has explored and can see
+- 2026-12-27 (3404d4a): feat(sim): track what every player has explored and can see
 
 ## SemVer v0.17.0
 

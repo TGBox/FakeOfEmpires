@@ -4,6 +4,19 @@ extends RefCounted
 ## Stock, age, technologies and the resulting stats of one player.
 
 var stock: Array[int] = [0, 0, 0, 0]
+## Players of the same team never fight each other.
+var team: int = 0
+var is_computer: bool = false
+var is_defeated: bool = false
+## Only kept for people, not for computer players.
+var vision: SimVision = null
+
+var kills: int = 0
+var losses: int = 0
+var razed: int = 0
+var conversions: int = 0
+var gathered: Array[int] = [0, 0, 0, 0]
+
 var population: int = 0
 var housing: int = 0
 var age: int = GameData.Age.STONE
@@ -17,6 +30,7 @@ var farm_food: int = GameData.FARM_FOOD
 var build_speed: float = 1.0
 var faith_rate: float = 2.0
 var conversion_bonus: float = 0.0
+var has_writing: bool = false
 var has_ballistics: bool = false
 var has_siegecraft: bool = false
 var has_monotheism: bool = false

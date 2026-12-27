@@ -25,7 +25,12 @@ const GRANARY: StringName = &"granary"
 const STORAGE_PIT: StringName = &"storage_pit"
 const DOCK: StringName = &"dock"
 const FARM: StringName = &"farm"
+const WONDER: StringName = &"wonder"
+const ARTIFACT: StringName = &"artifact"
+const RUINS: StringName = &"ruins"
 const SMALL_WALL: StringName = &"small_wall"
+
+const RELICS: Array[StringName] = [ARTIFACT, RUINS]
 
 const TREE: StringName = &"tree"
 const BERRIES: StringName = &"berries"
@@ -89,6 +94,8 @@ const UNITS: Dictionary = {
 	&"trireme": {"cost": [0, 135, 0, 0], "hp": 200, "attack": 12, "reload": 2.0, "range": 7.0, "speed": 1.8, "los": 9.0, "missile": &"bolt", "layer": Layer.WATER, "tags": [&"ship", &"missile"]},
 	&"catapult_trireme": {"cost": [0, 135, 0, 75], "hp": 120, "attack": 35, "reload": 5.0, "range": 9.0, "speed": 1.4, "train_time": 45.0, "los": 11.0, "missile": &"stone", "area": 0.5, "age": Age.IRON, "requires": &"catapult_trireme_tech", "layer": Layer.WATER, "tags": [&"ship", &"siege"]},
 	&"juggernaut": {"cost": [0, 135, 0, 75], "hp": 200, "attack": 35, "reload": 5.0, "range": 10.0, "speed": 1.4, "train_time": 45.0, "los": 12.0, "missile": &"stone", "area": 1.0, "layer": Layer.WATER, "tags": [&"ship", &"siege"]},
+	# Neither can be hurt; whoever stands beside them owns them.
+	&"artifact": {"hp": 1, "speed": 0.8, "los": 2.0, "tags": [&"relic"]},
 	# Animals: attack values and speeds are approx., food and hits to kill are not.
 	&"gazelle": {"hp": 8, "speed": 1.7, "tags": [&"animal"], "food": 150, "decay": 0.25, "flees_at": 2.0},
 	&"elephant": {"hp": 45, "attack": 10, "reload": 2.0, "speed": 0.9, "tags": [&"animal"], "food": 300, "decay": 0.2},
@@ -106,13 +113,13 @@ const BUILDING_DEFAULTS: Dictionary = {
 	"cost": [0, 0, 0, 0], "hp": 350, "size": 3, "build_time": 30.0, "population": 0,
 	"accepts": [], "trains": [], "age": Age.STONE, "needs": &"", "requires": &"",
 	"attack": 0, "range": 0.0, "min_range": 0.0, "reload": 1.5, "missile": &"", "area": 0.0,
-	"armor": 0, "pierce": 0, "tags": [], "bonus": {}, "multiplier": {},
+	"armor": 0, "pierce": 0, "tags": [], "bonus": {}, "multiplier": {}, "los": 5.0,
 }
 
 ## accepts: kinds of sources whose goods can be dropped off here.
 ## needs: building the player must own first, requires: technology.
 const BUILDINGS: Dictionary = {
-	&"town_center": {"cost": [0, 200, 0, 0], "hp": 600, "build_time": 60.0, "population": 4, "accepts": [TREE, BERRIES, STONE_MINE, GOLD_MINE, FISH, CARCASS, FARM], "trains": [&"villager"]},
+	&"town_center": {"cost": [0, 200, 0, 0], "hp": 600, "build_time": 60.0, "los": 7.0, "population": 4, "accepts": [TREE, BERRIES, STONE_MINE, GOLD_MINE, FISH, CARCASS, FARM], "trains": [&"villager"]},
 	&"house": {"cost": [0, 30, 0, 0], "hp": 75, "size": 2, "build_time": 20.0, "population": 4},
 	&"granary": {"cost": [0, 120, 0, 0], "accepts": [BERRIES, FARM]},
 	&"storage_pit": {"cost": [0, 120, 0, 0], "accepts": [TREE, STONE_MINE, GOLD_MINE, FISH, CARCASS]},
@@ -127,13 +134,14 @@ const BUILDINGS: Dictionary = {
 	&"academy": {"cost": [0, 200, 0, 0], "build_time": 60.0, "age": Age.BRONZE, "needs": &"stable", "trains": [&"hoplite"]},
 	&"siege_workshop": {"cost": [0, 200, 0, 0], "build_time": 60.0, "age": Age.BRONZE, "needs": &"archery_range", "trains": [&"stone_thrower", &"ballista"]},
 	&"wonder": {"cost": [0, 1000, 1000, 1000], "hp": 500, "size": 5, "build_time": 7200.0, "age": Age.IRON},
+	&"ruins": {"hp": 1, "size": 2, "los": 3.0, "tags": [&"relic"]},
 	&"small_wall": {"cost": [0, 0, 5, 0], "hp": 200, "size": 1, "build_time": 8.0, "age": Age.TOOL, "requires": &"small_wall_tech", "tags": [&"wall"]},
 	&"medium_wall": {"cost": [0, 0, 5, 0], "hp": 300, "size": 1, "build_time": 8.0, "tags": [&"wall"]},
 	&"fortification": {"cost": [0, 0, 5, 0], "hp": 400, "size": 1, "build_time": 8.0, "tags": [&"wall"]},
-	&"watch_tower": {"cost": [0, 0, 150, 0], "hp": 100, "size": 2, "build_time": 80.0, "attack": 3, "range": 5.0, "missile": &"arrow", "age": Age.TOOL, "requires": &"watch_tower_tech", "tags": [&"tower", &"missile"]},
-	&"sentry_tower": {"cost": [0, 0, 150, 0], "hp": 150, "size": 2, "build_time": 80.0, "attack": 4, "range": 6.0, "missile": &"arrow", "tags": [&"tower", &"missile"]},
-	&"guard_tower": {"cost": [0, 0, 150, 0], "hp": 200, "size": 2, "build_time": 80.0, "attack": 6, "range": 7.0, "missile": &"arrow", "tags": [&"tower", &"missile"]},
-	&"ballista_tower": {"cost": [0, 0, 150, 0], "hp": 200, "size": 2, "build_time": 80.0, "attack": 20, "range": 7.0, "reload": 3.0, "missile": &"bolt", "tags": [&"tower", &"missile"]},
+	&"watch_tower": {"cost": [0, 0, 150, 0], "hp": 100, "size": 2, "build_time": 80.0, "attack": 3, "range": 5.0, "los": 8.0, "missile": &"arrow", "age": Age.TOOL, "requires": &"watch_tower_tech", "tags": [&"tower", &"missile"]},
+	&"sentry_tower": {"cost": [0, 0, 150, 0], "hp": 150, "size": 2, "build_time": 80.0, "attack": 4, "range": 6.0, "los": 9.0, "missile": &"arrow", "tags": [&"tower", &"missile"]},
+	&"guard_tower": {"cost": [0, 0, 150, 0], "hp": 200, "size": 2, "build_time": 80.0, "attack": 6, "range": 7.0, "los": 10.0, "missile": &"arrow", "tags": [&"tower", &"missile"]},
+	&"ballista_tower": {"cost": [0, 0, 150, 0], "hp": 200, "size": 2, "build_time": 80.0, "attack": 20, "range": 7.0, "los": 10.0, "reload": 3.0, "missile": &"bolt", "tags": [&"tower", &"missile"]},
 }
 
 ## rate: resource units per second and villager.
@@ -198,6 +206,7 @@ const TECHS: Dictionary = {
 	&"irrigation": {"at": &"market", "age": Age.IRON, "cost": [300, 100, 0, 0], "time": 100.0, "needs": &"plow", "effects": [{"player": {"farm_food": 75}}]},
 	&"wheel": {"at": &"market", "age": Age.BRONZE, "cost": [175, 75, 0, 0], "time": 75.0, "effects": [{"tags": [&"villager"], "add": {"speed": 0.7}}]},
 	# Government center
+	&"writing": {"at": &"government_center", "age": Age.BRONZE, "cost": [200, 0, 0, 75], "time": 60.0, "effects": [{"player": {"has_writing": true}}]},
 	&"architecture": {"at": &"government_center", "age": Age.BRONZE, "cost": [150, 175, 0, 0], "time": 50.0, "effects": [{"player": {"build_speed": 0.5}}, {"tags": [&"building"], "multiply": {"hp": 1.2}}]},
 	&"nobility": {"at": &"government_center", "age": Age.BRONZE, "cost": [175, 0, 0, 120], "time": 70.0, "effects": [{"tags": [&"mounted"], "multiply": {"hp": 1.15}}]},
 	&"aristocracy": {"at": &"government_center", "age": Age.IRON, "cost": [175, 0, 0, 150], "time": 60.0, "effects": [{"tags": [&"academy"], "multiply": {"speed": 1.25}}]},
