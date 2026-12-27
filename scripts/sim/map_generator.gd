@@ -86,7 +86,7 @@ static func _equip_player(world: SimWorld, player: int, start: Vector2i) -> void
 	if player < settings.civs.size():
 		owner.choose_civ(_resolve_civ(settings, player))
 	owner.stock.assign(MatchSettings.STOCKS[settings.stock])
-	owner.is_computer = player > 0
+	owner.is_computer = player >= settings.humans
 	if not owner.is_computer:
 		owner.vision = SimVision.new()
 		owner.vision.setup(world.map.size, settings.is_map_revealed)

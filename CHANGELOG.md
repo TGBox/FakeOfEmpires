@@ -1,8 +1,12 @@
 # Changelog
 
+## SemVer v0.47.0
+
+- 2026-12-27 (9a5d165): feat(sim): check commands and hand over players who leave
+
 ## SemVer v0.46.0
 
-- 2026-12-27 (8020644): feat(editor): add map editor with test play
+- 2026-12-27 (d75e7b0): feat(editor): add map editor with test play
 
 ## SemVer v0.45.0
 

@@ -29,6 +29,8 @@ signal notice(player: int, key: StringName)
 const NOBODY: int = 99
 const TICKS_PER_SECOND: int = 20
 const TICK: float = 1.0 / TICKS_PER_SECOND
+## Command that hands a player over to the computer.
+const ABANDON: StringName = &"abandon"
 const PATHS_PER_TICK: int = 8
 const SEARCH_RADIUS: int = 12
 const UNIT_SPACING: float = 0.45
@@ -354,10 +356,35 @@ func _execute(command: Dictionary) -> void:
 			var building: SimBuilding = buildings.get(command["building"])
 			if building != null and building.player == player and not building.queue.is_empty():
 				_cancel_last(building)
+		ABANDON:
+			_hand_over(player)
 		&"delete":
 			var entity: SimEntity = get_entity(command["target"])
 			if entity != null and entity.player == player and not entity.kind in GameData.RELICS:
 				kill(entity)
+
+
+## Somebody has left a network match.
+func _hand_over(index: int) -> void:
+	var player: SimPlayer = players[index]
+	if player.is_computer or player.is_defeated:
+		return
+	player.is_computer = true
+	var home: Vector2 = Vector2.INF
+	for building: SimBuilding in buildings.values():
+		if building.player == index and (home == Vector2.INF or building.kind == GameData.TOWN_CENTER):
+			home = building.center()
+	for unit: SimUnit in units.values():
+		if unit.player == index and home == Vector2.INF:
+			home = unit.position
+	if home == Vector2.INF:
+		return
+	var stock: Array[int] = player.stock.duplicate()
+	var ai: SimAi = SimAi.new()
+	ai.setup(self, index, settings.difficulty, home)
+	# Taking over does not change what is in store.
+	player.stock = stock
+	ais.append(ai)
 
 
 func _owned_units(command: Dictionary) -> Array[SimUnit]:

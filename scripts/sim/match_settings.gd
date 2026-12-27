@@ -35,6 +35,13 @@ var is_nomad: bool = false
 var is_map_revealed: bool = false
 ## One team number per player; player 0 is the person at the screen.
 var teams: Array[int] = [0, 1]
+## The first players are people, the others are controlled by the computer.
+var humans: int = 1
+## Names of the people in a network match.
+var names: Array[String] = []
+## Player who sits at this computer. The only value that differs between
+## computers in a network match.
+var person: int = 0
 ## One civilization per player. Players without an entry get the complete
 ## technology tree.
 var civs: Array[StringName] = []
