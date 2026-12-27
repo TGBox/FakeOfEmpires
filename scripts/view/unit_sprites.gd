@@ -36,7 +36,7 @@ const CELLS: Dictionary[StringName, int] = {
 	&"horse_archer": 112, &"heavy_horse_archer": 112, &"chariot": 128, &"chariot_archer": 128,
 	&"war_elephant": 144, &"elephant_archer": 144, &"elephant": 128,
 	&"stone_thrower": 128, &"catapult": 128, &"heavy_catapult": 128, &"ballista": 112, &"helepolis": 112,
-	&"fishing_boat": 144, &"fishing_ship": 144, &"light_transport": 176, &"heavy_transport": 176,
+	&"fishing_boat": 144, &"fishing_ship": 144, &"light_transport": 176, &"trade_boat": 176, &"merchant_ship": 176, &"heavy_transport": 176,
 	&"scout_ship": 176, &"war_galley": 176, &"trireme": 176, &"catapult_trireme": 176, &"juggernaut": 176,
 }
 

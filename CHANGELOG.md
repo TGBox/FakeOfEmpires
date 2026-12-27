@@ -1,8 +1,12 @@
 # Changelog
 
+## SemVer v0.32.0
+
+- 2026-12-27 (b4b40c3): feat(view): show buildings in the style of their civilization
+
 ## SemVer v0.31.0
 
-- 2026-12-27 (06b1ed3): feat(assets): render buildings and wonders in four styles
+- 2026-12-27 (3fcda0a): feat(assets): render buildings and wonders in four styles
 
 ## SemVer v0.30.0
 

@@ -243,6 +243,14 @@ func move_selected_to(tile: Vector2) -> void:
 	_issue(&"move", {"units": selected_units(), "position": tile})
 
 
+func hold_selected() -> void:
+	_issue(&"hold", {"units": selected_units()})
+
+
+func trade_selected(type: int) -> void:
+	_issue(&"goods", {"units": selected_units(), "resource": type})
+
+
 func _place(point: Vector2, is_repeating: bool) -> void:
 	var cells: Array[Vector2i] = _cells_to_build(point)
 	_issue(&"build", {"units": selected_units(), "kind": placing, "cells": cells})
@@ -297,7 +305,7 @@ func _draw() -> void:
 		draw_rect(Rect2(_drag_start, mouse - _drag_start).abs(), Color.WHITE, false, 1.5 / camera.zoom.x)
 	if placing != &"":
 		var owner: SimPlayer = world.players[PLAYER]
-		var texture: Texture2D = WorldView.building_texture(owner.current_kind(placing), owner.age)
+		var texture: Texture2D = WorldView.building_texture(owner.current_kind(placing), owner.age, owner.civ)
 		for cell: Vector2i in _cells_to_build(mouse):
 			var rect: Rect2 = Rect2(SimWorld.building_rect(placing, cell))
 			var tint: Color = Color(0.4, 1.0, 0.4) if can_build_at(cell) else Color(1.0, 0.3, 0.25)

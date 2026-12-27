@@ -29,6 +29,13 @@ const PLAYER_COLORS: Array[Color] = [
 ]
 ## Buildings that look different from the Bronze Age on.
 const LATE_BUILDINGS: Array[StringName] = [GameData.HOUSE, GameData.TOWN_CENTER]
+const STYLED_BUILDINGS: Array[String] = [
+	"house_late", "town_center_late", "barracks", "dock", "market", "archery_range", "stable", "government_center", "temple",
+	"academy", "siege_workshop", "wonder",
+]
+const STYLE_SUFFIXES: Dictionary = {
+	CivData.Style.EGYPTIAN: "_egyptian", CivData.Style.GREEK: "_greek", CivData.Style.BABYLONIAN: "", CivData.Style.ASIAN: "_asian",
+}
 const STRIKE_SECONDS: float = 0.55
 const CORPSE_SECONDS: float = 12.0
 const BURNING_BELOW: float = 0.5
@@ -84,10 +91,14 @@ func setup(new_world: SimWorld) -> void:
 	_status_bars.draw.connect(_draw_status_bars)
 
 
-static func building_texture(kind: StringName, age: int = GameData.Age.STONE) -> Texture2D:
+static func building_texture(kind: StringName, age: int = GameData.Age.STONE, civ: StringName = &"") -> Texture2D:
+	var name: String = kind
 	if age >= GameData.Age.BRONZE and kind in LATE_BUILDINGS:
-		return load(SPRITES + "buildings/%s_late.png" % kind)
-	return load(SPRITES + "buildings/%s.png" % kind)
+		name += "_late"
+	var style: int = CivData.wonder_style_of(civ) if kind == GameData.WONDER else CivData.style_of(civ)
+	if name in STYLED_BUILDINGS:
+		name += STYLE_SUFFIXES[style]
+	return load(SPRITES + "buildings/%s.png" % name)
 
 
 static func unit_texture(kind: StringName) -> Texture2D:
@@ -215,7 +226,7 @@ func _on_entity_changed(entity: SimEntity) -> void:
 		sprite.region_rect = UnitSprites.region(unit.kind, &"idle", 0, UnitSprites.direction_row(unit.facing))
 	elif entity is SimBuilding:
 		var building: SimBuilding = entity as SimBuilding
-		var finished: Texture2D = building_texture(building.kind, world.owner_of(building).age)
+		var finished: Texture2D = building_texture(building.kind, world.owner_of(building).age, world.owner_of(building).civ)
 		if building.is_complete:
 			sprite.texture = finished
 		else:
