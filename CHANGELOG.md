@@ -1,8 +1,12 @@
 # Changelog
 
+## SemVer v0.6.0
+
+- 2026-12-27 (e443ad3): feat(sim): add research, farms, transports and repairs to the world
+
 ## SemVer v0.5.0
 
-- 2026-12-27 (b5cabb6): feat(sim): add combat, missiles, priests and hunting
+- 2026-12-27 (0c42189): feat(sim): add combat, missiles, priests and hunting
 
 ## SemVer v0.4.0
 
