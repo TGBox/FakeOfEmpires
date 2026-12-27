@@ -26,6 +26,10 @@ static func aim_point(target: SimEntity, from: Vector2) -> Vector2:
 	return from.clamp(Vector2(rect.position) + Vector2.ONE * 0.01, Vector2(rect.end) - Vector2.ONE * 0.01)
 
 
+static func center_of(entity: SimEntity) -> Vector2:
+	return (entity as SimUnit).position if entity is SimUnit else (entity as SimBuilding).center()
+
+
 static func gap_to(target: SimEntity, from: Vector2) -> float:
 	return aim_point(target, from).distance_to(from) - (0.1 if target is SimUnit else 0.0)
 
@@ -56,8 +60,8 @@ static func approach(world: SimWorld, unit: SimUnit, target: SimEntity, reach: f
 
 # --- attacking --------------------------------------------------------------
 
-static func is_enemy(unit: SimEntity, other: SimEntity) -> bool:
-	return other.player >= 0 and other.player != unit.player
+static func is_enemy(world: SimWorld, unit: SimEntity, other: SimEntity) -> bool:
+	return other.player >= 0 and world.is_hostile(unit.player, other.player) and not other.kind in GameData.RELICS
 
 
 ## Resting soldiers attack enemies that come into sight.
@@ -76,7 +80,7 @@ static func nearest_enemy(world: SimWorld, seeker: SimEntity, from: Vector2, rea
 	var best: SimEntity = null
 	var best_gap: float = reach
 	for other: SimUnit in world.units.values():
-		if other.player < 0 or other.player == seeker.player:
+		if not is_enemy(world, seeker, other):
 			continue
 		var gap: float = other.position.distance_to(from)
 		if gap < best_gap and gap >= min_range and _can_reach(world, seeker, other):
@@ -85,7 +89,7 @@ static func nearest_enemy(world: SimWorld, seeker: SimEntity, from: Vector2, rea
 	if best != null:
 		return best
 	for building: SimBuilding in world.buildings.values():
-		if building.player != seeker.player and building.is_complete and world.has_tag(building, &"tower"):
+		if building.is_complete and is_enemy(world, seeker, building) and world.has_tag(building, &"tower"):
 			var gap: float = gap_to(building, from)
 			if gap < best_gap and gap >= min_range:
 				best = building
@@ -100,7 +104,7 @@ static func _can_reach(world: SimWorld, seeker: SimEntity, target: SimUnit) -> b
 
 static func update_attack(world: SimWorld, unit: SimUnit) -> void:
 	var target: SimEntity = world.get_entity(unit.target_id)
-	if target == null or target is SimResource or target.player == unit.player:
+	if target == null or target is SimResource or not world.is_hostile(unit.player, target.player):
 		world.stop(unit)
 		if unit.player >= 0 and unit.kind != GameData.VILLAGER:
 			var stats: Dictionary = world.stats_of(unit)
@@ -128,13 +132,13 @@ static func _trample(world: SimWorld, unit: SimUnit, target: SimEntity, stats: D
 	if target is SimBuilding:
 		strike(world, target, unit.id, unit.player, stats["attack"], {}, {}, false)
 	for other: SimUnit in world.units.values():
-		if other.player != unit.player and (other == target or is_enemy(unit, other)) and other.layer == unit.layer and gap_to(other, unit.position) <= stats["area"]:
+		if (other == target or is_enemy(world, unit, other)) and other.layer == unit.layer and gap_to(other, unit.position) <= stats["area"]:
 			strike(world, other, unit.id, unit.player, stats["attack"], {}, {}, false)
 
 
 ## Damage is attack minus armour, but at least one hit point.
 static func strike(world: SimWorld, target: SimEntity, attacker_id: int, attacker_player: int, attack: int, bonus: Dictionary, multiplier: Dictionary, is_piercing: bool) -> void:
-	if world.get_entity(target.id) == null:
+	if world.get_entity(target.id) == null or target.kind in GameData.RELICS:
 		return
 	var stats: Dictionary = world.stats_of(target)
 	var amount: float = attack
@@ -146,12 +150,25 @@ static func strike(world: SimWorld, target: SimEntity, attacker_id: int, attacke
 		if world.has_tag(target, &"wall") or world.has_tag(target, &"tower"):
 			amount += SIEGECRAFT_BONUS
 	target.hp -= maxf(1.0, amount - stats["pierce" if is_piercing else "armor"])
-	if target.player >= 0 and target.player != attacker_player and attacker_player >= 0:
+	if target.player >= 0 and world.is_hostile(attacker_player, target.player) and attacker_player >= 0:
 		_raise_alarm(world, world.players[target.player])
 	if target.hp <= 0.0:
+		_count_kill(world, target, attacker_player)
 		world.kill(target)
-	elif target is SimUnit and attacker != null and attacker.player != target.player:
+	elif target is SimUnit and attacker != null and world.is_hostile(attacker.player, target.player):
 		_retaliate(world, target as SimUnit, attacker)
+
+
+static func _count_kill(world: SimWorld, target: SimEntity, killer: int) -> void:
+	if target.player < 0:
+		return
+	if target is SimUnit:
+		world.players[target.player].losses += 1
+	if killer >= 0 and world.is_hostile(killer, target.player):
+		if target is SimUnit:
+			world.players[killer].kills += 1
+		else:
+			world.players[killer].razed += 1
 
 
 static func _raise_alarm(world: SimWorld, player: SimPlayer) -> void:
@@ -211,7 +228,7 @@ static func _explode(world: SimWorld, missile: SimProjectile) -> void:
 		if unit.id != missile.shooter_id and gap_to(unit, missile.goal) <= missile.area:
 			strike(world, unit, missile.shooter_id, missile.player, missile.attack, missile.bonus, missile.multiplier, false)
 	for building: SimBuilding in world.buildings.values():
-		if building.player != missile.player and gap_to(building, missile.goal) <= missile.area:
+		if world.is_hostile(missile.player, building.player) and gap_to(building, missile.goal) <= missile.area:
 			strike(world, building, missile.shooter_id, missile.player, missile.attack, missile.bonus, missile.multiplier, false)
 
 
@@ -222,7 +239,7 @@ static func update_tower(world: SimWorld, tower: SimBuilding) -> void:
 		return
 	var reach: float = stats["range"] + tower.rect.size.x * 0.5
 	var target: SimEntity = world.units.get(tower.target_id)
-	if target == null or target.player == tower.player or gap_to(target, tower.center()) > reach:
+	if target == null or not is_enemy(world, tower, target) or gap_to(target, tower.center()) > reach:
 		target = nearest_enemy(world, tower, tower.center(), reach, 0.0)
 	if target == null:
 		return
@@ -244,7 +261,7 @@ static func update_hunt(world: SimWorld, unit: SimUnit) -> void:
 # --- priests ----------------------------------------------------------------
 
 static func can_convert(world: SimWorld, priest: SimUnit, target: SimEntity) -> bool:
-	if target.player < 0 or target.kind in [GameData.TOWN_CENTER, &"wonder"]:
+	if target.player < 0 or target.kind in [GameData.TOWN_CENTER, GameData.WONDER, GameData.ARTIFACT, GameData.RUINS]:
 		return false
 	return world.owner_of(priest).has_monotheism or not (target is SimBuilding or target.kind == GameData.PRIEST)
 
@@ -269,7 +286,7 @@ static func update_priest(world: SimWorld, priest: SimUnit) -> void:
 			world.stop(priest)
 		elif approach(world, priest, target, 1.0):
 			target.hp = minf(target.max_hp, target.hp + HEAL_PER_SECOND * SimWorld.TICK)
-	elif target.player == priest.player:
+	elif not world.is_hostile(priest.player, target.player):
 		world.stop(priest)
 	else:
 		_convert(world, priest, target)
@@ -290,5 +307,6 @@ static func _convert(world: SimWorld, priest: SimUnit, target: SimEntity) -> voi
 	if world.rng.randf() >= chance:
 		return
 	priest.faith = 0.0
+	world.owner_of(priest).conversions += 1
 	world.change_owner(target, priest.player)
 	world.stop(priest)

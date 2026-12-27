@@ -40,7 +40,7 @@ static func _nearest_person(world: SimWorld, animal: SimUnit, reach: float) -> S
 	if reach <= 0.0:
 		return null
 	for unit: SimUnit in world.units.values():
-		if unit.player < 0 or unit.layer != animal.layer:
+		if unit.player < 0 or unit.layer != animal.layer or unit.kind == GameData.ARTIFACT:
 			continue
 		var distance: float = unit.position.distance_to(animal.position)
 		if distance < best_distance:

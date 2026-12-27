@@ -1,8 +1,12 @@
 # Changelog
 
+## SemVer v0.20.0
+
+- 2026-12-27 (31ad8cd): feat(sim): respect teams in combat and conversions
+
 ## SemVer v0.19.0
 
-- 2026-12-27 (6d8c9b7): feat(sim): add conquest, wonder, artifact and ruins victories
+- 2026-12-27 (abf3c17): feat(sim): add conquest, wonder, artifact and ruins victories
 
 ## SemVer v0.18.0
 
