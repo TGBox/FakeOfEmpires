@@ -10,6 +10,7 @@ var _accumulator: float = 0.0
 @onready var _view: WorldView = $WorldView
 @onready var _camera: CameraController = $Camera
 @onready var _input: PlayerInput = $PlayerInput
+@onready var _sounds: MatchSounds = $Sounds
 @onready var _hud: Hud = $Hud
 
 
@@ -22,6 +23,7 @@ func _ready() -> void:
 	_view.setup(world)
 	_input.setup(_view, _camera)
 	_hud.setup(_input)
+	_sounds.setup(_view, _input)
 	_camera.map_size = world.map.size
 	_camera.move_to(_first_view())
 

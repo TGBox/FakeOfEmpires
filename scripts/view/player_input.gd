@@ -4,6 +4,8 @@ extends Node2D
 ## Turns mouse and keyboard input into selections and simulation commands.
 
 signal selection_changed
+## An own unit was sent somewhere with the mouse.
+signal ordered(unit: SimUnit)
 
 const DRAG_THRESHOLD: float = 6.0
 const PLAYER: int = 0
@@ -220,6 +222,7 @@ func _order(point: Vector2) -> void:
 	var ids: Array[int] = selected_units()
 	if ids.is_empty():
 		return
+	ordered.emit(world.units[ids[0]])
 	var target: SimEntity = world.get_entity(view.pick(point))
 	_marker = point
 	_marker_time = 0.4

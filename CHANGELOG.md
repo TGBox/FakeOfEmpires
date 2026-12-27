@@ -1,8 +1,12 @@
 # Changelog
 
+## SemVer v0.36.0
+
+- 2026-12-27 (10b18ef): feat(audio): play music, effects and answers of selected units
+
 ## SemVer v0.35.0
 
-- 2026-12-27 (7eef1de): feat(sim): report audible events
+- 2026-12-27 (a889aae): feat(sim): report audible events
 
 ## SemVer v0.34.0
 
