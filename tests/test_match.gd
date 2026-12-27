@@ -92,3 +92,21 @@ func test_allies_do_not_fight() -> bool:
 	var ally: SimUnit = world.add_unit(&"clubman", 1, Vector2(10.5, 8.5))
 	_run(world, 4.0)
 	return ally.hp == ally.max_hp and not world.can_interact(world.units.values()[0], ally)
+
+
+func test_score_counts_kills_goods_and_ages() -> bool:
+	var world: SimWorld = _duel()
+	world.players[0].kills = 5
+	world.players[0].gathered[GameData.Res.WOOD] = 500
+	world.players[0].age = 2
+	var score: Dictionary = SimVictory.score(world, 0)
+	return score["military"] == 10 and score["economy"] >= 10 and score["technology"] >= 50 and score["total"] > 0
+
+
+func test_save_store_lists_loads_and_deletes() -> bool:
+	var world: SimWorld = _duel()
+	var name: String = "test %d" % Time.get_ticks_usec()
+	var is_listed: bool = SaveStore.save(world, name) and SaveStore.list().has(name)
+	var loaded: SimWorld = SaveStore.load_world(name)
+	SaveStore.delete(name)
+	return is_listed and loaded != null and loaded.units.size() == world.units.size() and not SaveStore.list().has(name)

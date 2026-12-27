@@ -1,8 +1,12 @@
 # Changelog
 
+## SemVer v0.26.0
+
+- 2026-12-27 (e2ad751): feat(sim): count points for military, economy and technology
+
 ## SemVer v0.25.0
 
-- 2026-12-27 (276626a): feat(view): cover unexplored and unseen land with fog of war
+- 2026-12-27 (d8c328d): feat(view): cover unexplored and unseen land with fog of war
 
 ## SemVer v0.24.0
 

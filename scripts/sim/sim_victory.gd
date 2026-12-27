@@ -95,3 +95,24 @@ static func _check_countdowns(world: SimWorld) -> void:
 			if world.countdowns[reason] <= 0:
 				world.finish(holders[reason], reason)
 				return
+
+
+## Points in the style of the original's achievements (weights approx.).
+static func score(world: SimWorld, player: int) -> Dictionary:
+	var owner: SimPlayer = world.players[player]
+	var gathered: int = 0
+	for amount: int in owner.gathered:
+		gathered += amount
+	var wonders: int = 0
+	var relics: int = 0
+	for building: SimBuilding in world.buildings.values():
+		wonders += int(building.player == player and building.kind == GameData.WONDER and building.is_complete)
+	for relic: SimEntity in world.relics():
+		relics += int(relic.player == player)
+	var result: Dictionary = {
+		"military": maxi(0, owner.kills * 2 - owner.losses + owner.razed * 3 + owner.conversions * 3),
+		"economy": gathered / 50 + owner.population + relics * 10 + wonders * 100,
+		"technology": owner.techs.size() * 2 + owner.age * 25,
+	}
+	result["total"] = result["military"] + result["economy"] + result["technology"]
+	return result
