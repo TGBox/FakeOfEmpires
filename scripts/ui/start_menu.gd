@@ -19,6 +19,11 @@ var _revealed: CheckBox = CheckBox.new()
 
 
 func _ready() -> void:
+	var civs: Array[String] = ["Zufall"]
+	for civ: StringName in CivData.CIVS:
+		civs.append(Texts.civ_name(civ))
+	_add_choice("Deine Zivilisation", civs, 0)
+	_choices["Deine Zivilisation"].item_selected.connect(func(_index: int) -> void: _show_bonuses())
 	_add_choice("Gegner", ["1", "2", "3", "4", "5", "6", "7"], 0)
 	_add_choice("Bündnisse", TREATIES, 0)
 	_add_choice("Schwierigkeit", DIFFICULTIES, MatchSettings.Difficulty.EASY)
@@ -33,6 +38,7 @@ func _ready() -> void:
 		box.focus_mode = Control.FOCUS_NONE
 		_form.add_child(box)
 	_restore_choices()
+	_show_bonuses()
 	$Panel/Box/Buttons/Start.pressed.connect(_start)
 	$Panel/Box/Buttons/Load.pressed.connect(_load_dialog.open)
 	$Panel/Box/Buttons/Quit.pressed.connect(func() -> void: get_tree().quit())
@@ -53,6 +59,11 @@ func _add_choice(title: String, options: Array[String], preset: int) -> void:
 	button.select(preset)
 	_form.add_child(button)
 	_choices[title] = button
+
+
+func _show_bonuses() -> void:
+	var index: int = _choices["Deine Zivilisation"].selected
+	$Panel/Box/Bonuses.text = "Eine der zwölf Zivilisationen wird ausgelost." if index == 0 else Texts.CIVS[CivData.CIVS.keys()[index - 1]][1]
 
 
 func _start() -> void:
@@ -82,6 +93,10 @@ func _read_settings() -> MatchSettings:
 				settings.teams.fill(1)
 				settings.teams[0] = 0
 				settings.teams[1] = 0
+	settings.civs.resize(opponents + 1)
+	settings.civs.fill(CivData.RANDOM)
+	if _choices["Deine Zivilisation"].selected > 0:
+		settings.civs[0] = CivData.CIVS.keys()[_choices["Deine Zivilisation"].selected - 1]
 	# Everybody needs room to live.
 	var smallest: int = 0 if opponents < 3 else (1 if opponents < 4 else 2)
 	settings.map_size = MatchSettings.SIZES[maxi(_choices["Kartengröße"].selected, smallest)]

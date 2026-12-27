@@ -46,6 +46,7 @@ var _button_costs: Dictionary[Button, Array] = {}
 @onready var _menu: PanelContainer = $Menu
 @onready var _load_dialog: LoadDialog = $LoadDialog
 @onready var _end_screen: EndScreen = $EndScreen
+@onready var _tribute_dialog: TributeDialog = $TributeDialog
 @onready var _countdowns: Label = $Countdowns
 
 
@@ -220,7 +221,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 func _on_escape() -> void:
 	if _end_screen.visible:
 		return
-	if _load_dialog.visible:
+	if _tribute_dialog.visible:
+		_tribute_dialog.hide()
+	elif _load_dialog.visible:
 		_load_dialog.close()
 	elif _menu.visible:
 		_show_menu(false)
@@ -253,7 +256,7 @@ func _show_selection() -> void:
 	elif entity is SimUnit:
 		_portrait.texture = _unit_icon(entity.kind)
 	elif entity is SimBuilding:
-		_portrait.texture = _building_icon(entity.kind, world.owner_of(entity).age)
+		_portrait.texture = _building_icon(entity.kind, world.owner_of(entity).age, world.owner_of(entity).civ)
 	elif entity.kind == GameData.CARCASS:
 		_portrait.texture = _unit_icon((entity as SimResource).animal)
 	elif entity is SimResource:
@@ -360,10 +363,26 @@ func _rebuild_commands() -> void:
 		if has_villager:
 			_add_command(_building_icon(GameData.HOUSE), "Bauen", KEY_B, _open_build_menu.bind(true))
 		_add_command(null, "Halt", KEY_X, player_input.stop_selected)
+		if units.any(func(id: int) -> bool: return world.stats_of(world.units[id])["attack"] > 0 and world.units[id].kind != GameData.VILLAGER):
+			_add_command(null, "Stellung", KEY_G, player_input.hold_selected).tooltip_text = "Stellung halten: nicht verfolgen (G)"
+		if units.any(func(id: int) -> bool: return world.has_tag(world.units[id], &"trader")):
+			_add_trade_commands(world.units[units[0]])
 		return
 	var building: SimBuilding = player_input.selected_building()
 	if building != null and building.is_complete:
 		_add_production_commands(building)
+
+
+## What a trade ship sells for gold.
+func _add_trade_commands(ship: SimUnit) -> void:
+	var goods: Array = [[GameData.Res.FOOD, KEY_Q], [GameData.Res.WOOD, KEY_E], [GameData.Res.STONE, KEY_R]]
+	for entry: Array in goods:
+		var type: int = entry[0]
+		var button: Button = _add_command(null, Texts.RESOURCES[type], entry[1], player_input.trade_selected.bind(type))
+		button.tooltip_text = "%s gegen Gold tauschen (%s)\nRechtsklick auf ein fremdes Dock startet den Handel" % [Texts.RESOURCES[type], OS.get_keycode_string(entry[1])]
+		button.add_theme_color_override("font_color", RESOURCE_COLORS[type])
+		button.toggle_mode = true
+		button.button_pressed = ship.trade_type == type
 
 
 func _add_build_commands() -> void:
@@ -371,14 +390,14 @@ func _add_build_commands() -> void:
 	for entry: Array in BUILD_MENU:
 		var kind: StringName = entry[0]
 		var data: Dictionary = GameData.BUILDINGS[kind].merged(GameData.BUILDING_DEFAULTS)
-		if player.age < data["age"]:
+		if player.age < data["age"] or player.missing.has(kind):
 			continue
 		var current: StringName = player.current_kind(kind)
 		var missing: String = ""
 		if not world.is_building_available(kind, PlayerInput.PLAYER):
 			missing = _missing_for_building(kind, data)
 		_add_command(
-			_building_icon(current, player.age), Texts.name_of(current), entry[1],
+			_building_icon(current, player.age, player.civ), Texts.name_of(current), entry[1],
 			player_input.begin_placing.bind(kind), player.stats(current)["cost"], missing
 		)
 	_add_command(null, "Zurück", KEY_B, _open_build_menu.bind(false))
@@ -399,7 +418,7 @@ func _add_production_commands(building: SimBuilding) -> void:
 	var keys: Array[Key] = PRODUCTION_KEYS.duplicate()
 	for kind: StringName in player.stats(building.kind)["trains"]:
 		var data: Dictionary = player.stats(kind)
-		if player.age < data["age"]:
+		if player.age < data["age"] or player.missing.has(kind) or player.missing.has(data["requires"]):
 			continue
 		var current: StringName = player.current_kind(kind)
 		var missing: String = "" if world.is_unit_available(kind, PlayerInput.PLAYER) else Texts.name_of(data["requires"])
@@ -421,6 +440,8 @@ func _add_production_commands(building: SimBuilding) -> void:
 			player_input.research.bind(tech), data["cost"], missing
 		)
 		_add_badge(button, text[3])
+	if building.kind == &"market" and world.players.size() > 1:
+		_add_command(null, "Tribut", keys.pop_front(), _tribute_dialog.open.bind(world)).tooltip_text = "Rohstoffe an andere Spieler senden"
 	if not building.queue.is_empty():
 		_add_command(null, "Abbruch", KEY_X, player_input.cancel_production)
 
@@ -503,8 +524,8 @@ func _unit_icon(kind: StringName) -> Texture2D:
 	return icon
 
 
-func _building_icon(kind: StringName, age: int = GameData.Age.STONE) -> Texture2D:
-	return _cropped(WorldView.building_texture(kind, age))
+func _building_icon(kind: StringName, age: int = GameData.Age.STONE, civ: StringName = &"") -> Texture2D:
+	return _cropped(WorldView.building_texture(kind, age, civ))
 
 
 func _cropped(texture: Texture2D) -> Texture2D:

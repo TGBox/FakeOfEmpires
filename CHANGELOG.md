@@ -1,8 +1,12 @@
 # Changelog
 
+## SemVer v0.33.0
+
+- 2026-12-27 (1046584): feat(ui): choose a civilization, trade, send tributes and hold positions
+
 ## SemVer v0.32.0
 
-- 2026-12-27 (b4b40c3): feat(view): show buildings in the style of their civilization
+- 2026-12-27 (78056f1): feat(view): show buildings in the style of their civilization
 
 ## SemVer v0.31.0
 

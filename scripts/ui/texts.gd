@@ -36,6 +36,8 @@ const NAMES: Dictionary = {
 	&"ballista": "Balliste",
 	&"helepolis": "Helepolis",
 	&"priest": "Priester",
+	&"trade_boat": "Handelsboot",
+	&"merchant_ship": "Handelsschiff",
 	&"fishing_boat": "Fischerboot",
 	&"fishing_ship": "Fischereischiff",
 	&"light_transport": "Leichtes Transportschiff",
@@ -114,7 +116,7 @@ const TECHS: Dictionary = {
 	&"stone_mining": ["Steinabbau", "Schneller Stein abbauen", "resources/stone_0", "I"],
 	&"siegecraft": ["Belagerungskunst", "Schneller Stein abbauen, Dorfbewohner beschädigen Mauern und Türme", "resources/stone_0", "II"],
 	&"gold_mining": ["Goldabbau", "Schneller Gold abbauen", "resources/gold_0", "I"],
-	&"coinage": ["Münzprägung", "Schneller Gold abbauen", "resources/gold_0", "II"],
+	&"coinage": ["Münzprägung", "Schneller Gold abbauen, Tribut ohne Gebühr", "resources/gold_0", "II"],
 	&"domestication": ["Domestizierung", "Bauernhöfe: +75 Nahrung", "buildings/farm", "I"],
 	&"plow": ["Pflug", "Bauernhöfe: +75 Nahrung", "buildings/farm", "II"],
 	&"irrigation": ["Bewässerung", "Bauernhöfe: +75 Nahrung", "buildings/farm", "III"],
@@ -142,6 +144,7 @@ const TECHS: Dictionary = {
 	&"phalanx_tech": ["Phalanx", "Verbessert Hopliten", "units/phalanx", ""],
 	&"centurion_tech": ["Zenturio", "Verbessert die Phalanx", "units/centurion", ""],
 	&"fishing_ship_tech": ["Fischereischiff", "Verbessert Fischerboote", "units/fishing_ship", ""],
+	&"merchant_ship_tech": ["Handelsschiff", "Verbessert Handelsboote", "units/merchant_ship", ""],
 	&"war_galley_tech": ["Kriegsgaleere", "Verbessert Kundschafterschiffe", "units/war_galley", ""],
 	&"trireme_tech": ["Trireme", "Verbessert Kriegsgaleeren", "units/trireme", ""],
 	&"heavy_transport_tech": ["Schweres Transportschiff", "Verbessert Transportschiffe", "units/heavy_transport", ""],
@@ -156,7 +159,26 @@ const TECHS: Dictionary = {
 	&"jihad": ["Dschihad", "Dorfbewohner kämpfen besser, tragen aber weniger", "units/villager", "Kampf"],
 }
 
+## Name and bonuses of every civilization.
+const CIVS: Dictionary = {
+	&"assyrian": ["Assyrer", "Bogenschützen schießen 40 % schneller, Dorfbewohner laufen 30 % schneller"],
+	&"babylonian": ["Babylonier", "Mauern und Türme halten doppelt so viel aus, Priester erholen sich 30 % schneller, Steinabbau +30 %"],
+	&"choson": ["Choson", "Langschwertkämpfer und Legionen +80 Trefferpunkte, Türme +2 Reichweite, Priester 30 % billiger"],
+	&"egyptian": ["Ägypter", "Goldabbau +20 %, Streitwagen +33 % Trefferpunkte, Priester +3 Reichweite"],
+	&"greek": ["Griechen", "Hopliten und Kriegsschiffe sind 30 % schneller"],
+	&"hittite": ["Hethiter", "Katapulte halten doppelt so viel aus, Bogenschützen +1 Angriff, Kriegsschiffe +4 Reichweite"],
+	&"minoan": ["Minoer", "Schiffe 30 % billiger, Kompositbogenschützen +2 Reichweite, Bauernhöfe +25 % Nahrung"],
+	&"persian": ["Perser", "Jagd +30 %, Elefanten 50 % schneller, Triremen schießen 50 % schneller, Bauernhöfe −30 % Nahrung"],
+	&"phoenician": ["Phönizier", "Elefanten 25 % billiger, Holzfällen +30 %, Katapultschiffe schießen 65 % schneller"],
+	&"shang": ["Shang", "Dorfbewohner 30 % billiger, Mauern halten doppelt so viel aus"],
+	&"sumerian": ["Sumerer", "Dorfbewohner +15 Trefferpunkte, Katapulte schießen 50 % schneller, doppelter Ertrag der Bauernhöfe"],
+	&"yamato": ["Yamato", "Kavallerie und berittene Bogenschützen 25 % billiger, Dorfbewohner 30 % schneller, Schiffe +30 % Trefferpunkte"],
+}
+
 const NOTICES: Dictionary = {
+	&"no_dock": "Für den Handel brauchst du ein eigenes Dock.",
+	&"no_goods": "Es fehlen Waren für den Handel.",
+	&"tribute_received": "Du hast einen Tribut erhalten.",
 	&"too_expensive": "Nicht genug Rohstoffe.",
 	&"blocked": "Hier kann nicht gebaut werden.",
 	&"need_houses": "Du brauchst mehr Häuser.",
@@ -174,14 +196,19 @@ const COUNTDOWNS: Dictionary = {&"wonder": "Weltwunder", &"artifacts": "Alle Art
 const HELP: String = """Linksklick / Rahmen: auswählen     Doppelklick: alle gleichen im Bild
 Rechtsklick: gehen, sammeln, bauen, reparieren, jagen, angreifen,
 bekehren, heilen, an Bord gehen; Transportschiff an Land schicken: ausladen
+Handelsboot: Rechtsklick auf ein fremdes Dock     Tribut: Knopf am Markt
 Mauer: Maustaste halten und Linie ziehen     Umschalt: mehrmals bauen
 Pfeiltasten / WASD / Bildschirmrand: scrollen     Mausrad: Zoom
-B: Baumenü     C: Dorfbewohner     X: Halt oder letzten Auftrag abbrechen
+B: Baumenü     C: Dorfbewohner     X: Halt oder letzten Auftrag abbrechen     G: Stellung halten
 H: Dorfzentrum     Punkt: untätiger Dorfbewohner
 Strg+0–9: Gruppe festlegen, 0–9: Gruppe wählen
 Entf: Auswahl löschen     + / −: Spieltempo
 F5: Schnell speichern     F9: Schnellspeicherung laden
 F3: Pause     F11: Vollbild     Esc: abbrechen / Menü"""
+
+
+static func civ_name(civ: StringName) -> String:
+	return CIVS[civ][0] if CIVS.has(civ) else "Alle Technologien"
 
 
 static func player_name(player: int) -> String:
