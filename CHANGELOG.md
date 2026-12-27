@@ -2,7 +2,8 @@
 
 ## SemVer v0.7.0
 
-- 2026-12-27 (1cc24a6): feat(map): add fish, animals and the practice match
+- 2026-12-27 (9cb08e7): test(sim): cover technologies, combat, priests and ships
+- 2026-12-27 (234bdd8): feat(map): add fish, animals and the practice match
 
 ## SemVer v0.6.0
 
