@@ -207,6 +207,42 @@ F5: Schnell speichern     F9: Schnellspeicherung laden
 F3: Pause     F11: Vollbild     Esc: abbrechen / Menü"""
 
 
+## One line that describes a goal of a scenario.
+static func goal(world: SimWorld, data: Dictionary) -> String:
+	var count: int = data.get("count", 1)
+	var kind: String = name_of(data["kind"]) if data.get("kind", &"") != &"" else ""
+	match data["type"]:
+		&"conquer":
+			return "Besiege alle Gegner"
+		&"destroy":
+			return "Zerstöre %s von %s" % ["alle Gebäude" if kind == "" else "jedes Gebäude „%s“" % kind, player_name(data["player"])]
+		&"own":
+			return "%s: %d/%d" % [kind, mini(SimGoals.progress(world, data), count), count]
+		&"stock":
+			return "%s im Lager: %d/%d" % [RESOURCES[data["resource"]], mini(SimGoals.progress(world, data), count), count]
+		&"age":
+			return "Erreiche die %s" % AGES[count]
+		&"survive":
+			return "Halte durch: noch %s" % clock(count - world.tick_count / SimWorld.TICKS_PER_SECOND)
+		&"kills":
+			return "Besiegte Einheiten: %d/%d" % [mini(world.players[0].kills, count), count]
+		&"relics":
+			return "Artefakte und Ruinen im Besitz: %d/%d" % [SimGoals.progress(world, data), count]
+		&"reach":
+			return "Bringe %s zum markierten Ort: %d/%d" % ["Einheiten" if kind == "" else kind, SimGoals.progress(world, data), count]
+		&"protect":
+			return "Beschütze: %s" % kind
+		&"limit":
+			return "Verbleibende Zeit: %s" % clock(count - world.tick_count / SimWorld.TICKS_PER_SECOND)
+	return ""
+
+
+## Minutes and seconds.
+static func clock(seconds: int) -> String:
+	seconds = maxi(0, seconds)
+	return "%d:%02d" % [seconds / 60, seconds % 60]
+
+
 static func civ_name(civ: StringName) -> String:
 	return CIVS[civ][0] if CIVS.has(civ) else "Alle Technologien"
 

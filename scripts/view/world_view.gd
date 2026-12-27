@@ -470,6 +470,17 @@ func _draw_ground_marks() -> void:
 		_ground_marks.draw_polyline(points, Color(1.0, 0.35, 0.3) if is_hostile else Color.WHITE, 1.5)
 
 
+## Flag at the place where units of a scenario have to go.
+func _draw_goal_spots() -> void:
+	for goal: Dictionary in world.goals:
+		if goal["type"] != &"reach" or goal.get("is_met", false):
+			continue
+		var foot: Vector2 = Iso.to_screen(goal["spot"])
+		var wave: float = sin(_clock * 4.0) * 4.0
+		_status_bars.draw_line(foot, foot - Vector2(0.0, 70.0), Color(0.3, 0.2, 0.1), 4.0)
+		_status_bars.draw_colored_polygon(PackedVector2Array([foot - Vector2(0.0, 70.0), foot + Vector2(34.0, -60.0 + wave), foot - Vector2(0.0, 46.0)]), Color(1.0, 0.8, 0.2))
+
+
 func _draw_missiles() -> void:
 	for missile: SimProjectile in world.projectiles:
 		if not is_in_sight(missile.origin) and not is_in_sight(missile.goal):
@@ -506,6 +517,7 @@ func _draw_flames(building: SimBuilding) -> void:
 
 
 func _draw_status_bars() -> void:
+	_draw_goal_spots()
 	for building: SimBuilding in world.buildings.values():
 		if building.is_complete and _sprites[building.id].visible and building.hp < building.max_hp * BURNING_BELOW and building.kind != GameData.FARM:
 			_draw_flames(building)

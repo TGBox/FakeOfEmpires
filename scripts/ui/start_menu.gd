@@ -15,6 +15,8 @@ var _nomad: CheckBox = CheckBox.new()
 var _revealed: CheckBox = CheckBox.new()
 
 @onready var _form: GridContainer = $Panel/Box/Form
+@onready var _campaigns: CampaignMenu = $CampaignMenu
+@onready var _scenarios: LoadDialog = $Scenarios
 @onready var _load_dialog: LoadDialog = $LoadDialog
 
 
@@ -41,6 +43,10 @@ func _ready() -> void:
 	_show_bonuses()
 	$Panel/Box/Buttons/Start.pressed.connect(_start)
 	$Panel/Box/Buttons/Load.pressed.connect(_load_dialog.open)
+	$Panel/Box/Buttons/Campaign.pressed.connect(_campaigns.open)
+	$Panel/Box/Buttons/Scenario.pressed.connect(_scenarios.open)
+	_scenarios.chosen.connect(func(name: String) -> void: GameManager.start_scenario(name))
+	$Panel/Box/Buttons/Editor.pressed.connect(GameManager.open_editor)
 	$Panel/Box/Buttons/Quit.pressed.connect(func() -> void: get_tree().quit())
 	if Array(OS.get_cmdline_user_args()).any(func(argument: String) -> bool: return argument.begins_with("--units=")):
 		# The load test starts right away.

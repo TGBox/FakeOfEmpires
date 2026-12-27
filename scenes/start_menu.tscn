@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://scripts/ui/start_menu.gd" id="menu"]
 [ext_resource type="Script" path="res://scripts/ui/load_dialog.gd" id="load"]
 [ext_resource type="Script" path="res://scripts/ui/volume_sliders.gd" id="volumes"]
+[ext_resource type="Script" path="res://scripts/ui/campaign_menu.gd" id="campaigns"]
 [ext_resource type="Theme" path="res://assets/materials/ui_theme.tres" id="theme"]
 [ext_resource type="Texture2D" path="res://assets/sprites/terrain/desert.png" id="ground"]
 [ext_resource type="Texture2D" path="res://assets/sprites/buildings/wonder.png" id="wonder"]
@@ -98,6 +99,18 @@ alignment = 1
 focus_mode = 0
 text = "Spiel starten"
 
+[node name="Campaign" type="Button" parent="Panel/Box/Buttons"]
+focus_mode = 0
+text = "Kampagnen"
+
+[node name="Scenario" type="Button" parent="Panel/Box/Buttons"]
+focus_mode = 0
+text = "Szenarien"
+
+[node name="Editor" type="Button" parent="Panel/Box/Buttons"]
+focus_mode = 0
+text = "Karteneditor"
+
 [node name="Load" type="Button" parent="Panel/Box/Buttons"]
 focus_mode = 0
 text = "Spiel laden"
@@ -105,6 +118,15 @@ text = "Spiel laden"
 [node name="Quit" type="Button" parent="Panel/Box/Buttons"]
 focus_mode = 0
 text = "Beenden"
+
+[node name="CampaignMenu" type="PanelContainer" parent="."]
+script = ExtResource("campaigns")
+
+[node name="Scenarios" type="PanelContainer" parent="."]
+script = ExtResource("load")
+folder = "user://szenarien/"
+title = "Eigenes Szenario spielen"
+action = "Spielen"
 
 [node name="LoadDialog" type="PanelContainer" parent="."]
 script = ExtResource("load")

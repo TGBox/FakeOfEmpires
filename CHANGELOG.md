@@ -1,8 +1,12 @@
 # Changelog
 
+## SemVer v0.44.0
+
+- 2026-12-27 (652d7f2): feat(ui): add campaign menu, briefing and goal list
+
 ## SemVer v0.43.0
 
-- 2026-12-27 (3973180): feat(campaign): add three campaigns with fifteen missions
+- 2026-12-27 (9d83659): feat(campaign): add three campaigns with fifteen missions
 
 ## SemVer v0.42.0
 

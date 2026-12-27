@@ -5,6 +5,7 @@
 [ext_resource type="Script" path="res://scripts/ui/load_dialog.gd" id="load"]
 [ext_resource type="Script" path="res://scripts/ui/tribute_dialog.gd" id="tribute"]
 [ext_resource type="Script" path="res://scripts/ui/volume_sliders.gd" id="volumes"]
+[ext_resource type="Script" path="res://scripts/ui/briefing.gd" id="briefing"]
 [ext_resource type="Script" path="res://scripts/ui/end_screen.gd" id="end"]
 [ext_resource type="Theme" path="res://assets/materials/ui_theme.tres" id="theme"]
 
@@ -103,6 +104,10 @@ horizontal_alignment = 1
 [node name="Help" type="Label" parent="Menu/Box"]
 theme_override_font_sizes/font_size = 13
 
+[node name="Goals" type="Button" parent="Menu/Box"]
+focus_mode = 0
+text = "Auftrag anzeigen"
+
 [node name="Resume" type="Button" parent="Menu/Box"]
 focus_mode = 0
 text = "Weiterspielen"
@@ -152,6 +157,19 @@ theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 5
 horizontal_alignment = 2
 
+[node name="Goals" type="Label" parent="."]
+theme = ExtResource("theme")
+offset_left = 12.0
+offset_top = 48.0
+mouse_filter = 2
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 15
+
+[node name="Briefing" type="PanelContainer" parent="."]
+theme = ExtResource("theme")
+script = ExtResource("briefing")
+
 [node name="LoadDialog" type="PanelContainer" parent="."]
 theme = ExtResource("theme")
 script = ExtResource("load")
@@ -189,6 +207,10 @@ alignment = 1
 [node name="Continue" type="Button" parent="EndScreen/Box/Buttons"]
 focus_mode = 0
 text = "Weiter zusehen"
+
+[node name="Next" type="Button" parent="EndScreen/Box/Buttons"]
+focus_mode = 0
+text = "Nächste Mission"
 
 [node name="Again" type="Button" parent="EndScreen/Box/Buttons"]
 focus_mode = 0

@@ -9,10 +9,12 @@ const REASONS: Dictionary = {
 	&"artifacts": "durch den Besitz aller Artefakte",
 	&"ruins": "durch den Besitz aller Ruinen",
 	&"defeat": "",
+	&"goals": "",
 }
 const COLUMNS: Array[String] = ["", "Militär", "Wirtschaft", "Technologie", "Gesamt"]
 
 @onready var _title: Label = $Box/Title
+@onready var _next: Button = $Box/Buttons/Next
 @onready var _table: GridContainer = $Box/Table
 
 
@@ -22,12 +24,17 @@ func _ready() -> void:
 		hide()
 		GameManager.set_paused(false))
 	$Box/Buttons/Again.pressed.connect(GameManager.restart_match)
+	_next.pressed.connect(func() -> void: GameManager.start_mission(GameManager.settings.campaign, GameManager.settings.mission + 1))
 	$Box/Buttons/Menu.pressed.connect(GameManager.open_menu)
 
 
 func open(world: SimWorld, has_won: bool, reason: StringName) -> void:
 	_title.text = ("Du hast %s gewonnen!" if has_won else "Du hast %s verloren.") % REASONS[reason]
 	_title.text = _title.text.replace("  ", " ")
+	var campaign: StringName = world.settings.campaign
+	if has_won and campaign != &"":
+		CampaignProgress.record(campaign, world.settings.mission)
+	_next.visible = has_won and campaign != &"" and world.settings.mission + 1 < Campaigns.mission_count(campaign)
 	for child: Node in _table.get_children():
 		child.queue_free()
 	for text: String in COLUMNS:

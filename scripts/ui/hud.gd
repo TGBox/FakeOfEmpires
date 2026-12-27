@@ -47,6 +47,8 @@ var _button_costs: Dictionary[Button, Array] = {}
 @onready var _load_dialog: LoadDialog = $LoadDialog
 @onready var _end_screen: EndScreen = $EndScreen
 @onready var _tribute_dialog: TributeDialog = $TributeDialog
+@onready var _briefing: Briefing = $Briefing
+@onready var _goals: Label = $Goals
 @onready var _countdowns: Label = $Countdowns
 
 
@@ -85,8 +87,17 @@ func setup(new_input: PlayerInput) -> void:
 	world.match_finished.connect(_on_match_finished)
 	world.countdown_started.connect(_on_countdown_started)
 	$Menu/Box/Leave/Quit.pressed.connect(func() -> void: get_tree().quit())
+	$Menu/Box/Goals.visible = not world.goals.is_empty()
+	$Menu/Box/Goals.pressed.connect(func() -> void:
+		_menu.hide()
+		_briefing.open(world))
+	if world.settings.title != "":
+		$Menu/Box/Restart.text = "Neu beginnen"
+	world.goal_changed.connect(_on_goal_changed)
 	_menu.hide()
 	_notice.hide()
+	if world.tick_count == 0 and world.settings.title != "":
+		_briefing.open.call_deferred(world)
 	_update_status()
 	_on_selection_changed()
 
@@ -101,6 +112,7 @@ func _process(delta: float) -> void:
 	_notice_time -= delta
 	_notice.visible = _notice_time > 0.0
 	_countdowns.text = _countdown_text()
+	_goals.text = _goals_text()
 	if not GameManager.is_paused and world.winner_team < 0:
 		_autosave_time -= delta
 		if _autosave_time <= 0.0:
@@ -146,6 +158,19 @@ func _team_name(team: int) -> String:
 		if world.players[player].team == team:
 			names.append(Texts.player_name(player))
 	return " und ".join(names)
+
+
+func _goals_text() -> String:
+	var lines: PackedStringArray = []
+	for goal: Dictionary in world.goals:
+		lines.append(("✔ " if goal.get("is_met", false) else "•  ") + Texts.goal(world, goal))
+	return "\n".join(lines)
+
+
+func _on_goal_changed(index: int) -> void:
+	if world.goals[index]["is_met"]:
+		_announce("Ziel erreicht: %s" % Texts.goal(world, world.goals[index]))
+		AudioManager.play(&"research_done")
 
 
 func _on_countdown_started(reason: StringName, team: int) -> void:
@@ -221,7 +246,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 func _on_escape() -> void:
 	if _end_screen.visible:
 		return
-	if _tribute_dialog.visible:
+	if _briefing.visible:
+		_briefing.close()
+	elif _tribute_dialog.visible:
 		_tribute_dialog.hide()
 	elif _load_dialog.visible:
 		_load_dialog.close()

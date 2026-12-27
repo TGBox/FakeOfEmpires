@@ -4,6 +4,12 @@ extends PanelContainer
 ## Lists saved matches to continue or delete.
 
 signal closed
+## Emitted with the chosen name when the folder does not hold saved matches.
+signal chosen(name: String)
+
+@export var folder: String = SaveStore.FOLDER
+@export var title: String = "Spiel laden"
+@export var action: String = "Laden"
 
 var _list: ItemList = ItemList.new()
 var _load_button: Button = Button.new()
@@ -19,11 +25,11 @@ func _ready() -> void:
 	var box: VBoxContainer = VBoxContainer.new()
 	box.add_theme_constant_override("separation", 8)
 	add_child(box)
-	var title: Label = Label.new()
-	title.text = "Spiel laden"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 22)
-	box.add_child(title)
+	var heading: Label = Label.new()
+	heading.text = title
+	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	heading.add_theme_font_size_override("font_size", 22)
+	box.add_child(heading)
 	_list.custom_minimum_size = Vector2(460, 260)
 	_list.item_activated.connect(func(_index: int) -> void: _load_selected())
 	_list.item_selected.connect(func(_index: int) -> void: _update_buttons())
@@ -33,7 +39,7 @@ func _ready() -> void:
 	var row: HBoxContainer = HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	box.add_child(row)
-	_load_button.text = "Laden"
+	_load_button.text = action
 	_load_button.pressed.connect(_load_selected)
 	_delete_button.text = "Löschen"
 	_delete_button.pressed.connect(_delete_selected)
@@ -58,7 +64,7 @@ func close() -> void:
 
 func _fill() -> void:
 	_list.clear()
-	for name: String in SaveStore.list():
+	for name: String in SaveStore.list(folder):
 		_list.add_item(name)
 	if _list.item_count > 0:
 		_list.select(0)
@@ -76,6 +82,9 @@ func _selected() -> String:
 
 
 func _load_selected() -> void:
+	if folder != SaveStore.FOLDER:
+		chosen.emit(_selected())
+		return
 	var world: SimWorld = SaveStore.load_world(_selected())
 	if world == null:
 		_message.text = "Dieser Spielstand lässt sich nicht öffnen."
@@ -85,5 +94,5 @@ func _load_selected() -> void:
 
 
 func _delete_selected() -> void:
-	SaveStore.delete(_selected())
+	SaveStore.delete(_selected(), folder)
 	_fill()

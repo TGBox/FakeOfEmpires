@@ -109,6 +109,9 @@ func _draw_frame() -> void:
 	var corners: PackedVector2Array = PackedVector2Array()
 	for corner: Vector2 in [Vector2(-0.5, -0.5), Vector2(0.5, -0.5), Vector2(0.5, 0.5), Vector2(-0.5, 0.5), Vector2(-0.5, -0.5)]:
 		corners.append((projection * Iso.to_tile(camera.position + corner * area)).clamp(Vector2.ZERO, size))
+	for goal: Dictionary in player_input.world.goals:
+		if goal["type"] == &"reach" and not goal.get("is_met", false):
+			_frame.draw_circle(projection * (goal["spot"] as Vector2), 4.0, Color(1.0, 0.8, 0.2))
 	_frame.draw_polyline(corners, Color.WHITE, 1.0)
 
 
