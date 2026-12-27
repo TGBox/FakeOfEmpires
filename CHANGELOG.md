@@ -1,8 +1,12 @@
 # Changelog
 
+## SemVer v0.18.0
+
+- 2026-12-27 (2313ac2): feat(sim): track what every player has explored and can see
+
 ## SemVer v0.17.0
 
-- 2026-12-27 (0e7f52f): feat(sim): add match settings with teams, victory rules and map types
+- 2026-12-27 (67ce2a1): feat(sim): add match settings with teams, victory rules and map types
 
 ## SemVer v0.16.0
 
