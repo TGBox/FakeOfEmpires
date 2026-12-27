@@ -1,8 +1,12 @@
 # Changelog
 
+## SemVer v0.14.0
+
+- 2026-12-27 (8b5dda6): feat(ui): add German texts for units, buildings and technologies
+
 ## SemVer v0.13.0
 
-- 2026-12-27 (53ed119): feat(input): add attack orders, wall lines and research commands
+- 2026-12-27 (911b3c1): feat(input): add attack orders, wall lines and research commands
 
 ## SemVer v0.12.0
 

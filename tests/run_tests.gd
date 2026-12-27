@@ -5,7 +5,10 @@ extends SceneTree
 const TEST_SCRIPTS: Array[String] = [
 	"res://tests/test_sim_map.gd",
 	"res://tests/test_sim_world.gd",
+	"res://tests/test_techs.gd",
+	"res://tests/test_combat.gd",
 	"res://tests/test_iso.gd",
+	"res://tests/test_texts.gd",
 ]
 
 
