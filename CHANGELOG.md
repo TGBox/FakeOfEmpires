@@ -1,8 +1,12 @@
 # Changelog
 
+## SemVer v0.9.0
+
+- 2026-12-27 (0614c01): feat(assets): add unit sprite sheets
+
 ## SemVer v0.8.0
 
-- 2026-12-27 (06d6a32): feat(tools): render sprites for all units, buildings and technologies
+- 2026-12-27 (801edbd): feat(tools): render sprites for all units, buildings and technologies
 
 ## SemVer v0.7.0
 
