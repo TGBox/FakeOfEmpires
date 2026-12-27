@@ -15,6 +15,7 @@ const PRODUCTION_KEYS: Array[Key] = [
 	KEY_Q, KEY_E, KEY_R, KEY_T, KEY_F, KEY_G, KEY_V, KEY_Z, KEY_U, KEY_I, KEY_O, KEY_P, KEY_J, KEY_K, KEY_L, KEY_M, KEY_N,
 ]
 const COLUMNS: int = 9
+const AUTOSAVE_SECONDS: float = 300.0
 
 var player_input: PlayerInput
 var world: SimWorld
@@ -25,6 +26,7 @@ var _needs_rebuild: bool = false
 var _needs_refresh: bool = false
 var _queue_length: int = 0
 var _unit_icons: Dictionary[StringName, Texture2D] = {}
+var _autosave_time: float = AUTOSAVE_SECONDS
 var _notice_time: float = 0.0
 var _stock_labels: Array[Label] = []
 var _hotkeys: Dictionary[int, Button] = {}
@@ -42,6 +44,9 @@ var _button_costs: Dictionary[Button, Array] = {}
 @onready var _minimap: Minimap = $BottomBar/Row/Minimap
 @onready var _notice: Label = $Notice
 @onready var _menu: PanelContainer = $Menu
+@onready var _load_dialog: LoadDialog = $LoadDialog
+@onready var _end_screen: EndScreen = $EndScreen
+@onready var _countdowns: Label = $Countdowns
 
 
 func setup(new_input: PlayerInput) -> void:
@@ -66,9 +71,18 @@ func setup(new_input: PlayerInput) -> void:
 	_menu_button.pressed.connect(func() -> void: _show_menu(true))
 	$Menu/Box/Help.text = Texts.HELP
 	$Menu/Box/Resume.pressed.connect(func() -> void: _show_menu(false))
-	$Menu/Box/NewMap.pressed.connect(func() -> void: GameManager.start_match(randi(), MapGenerator.Mode.NORMAL))
-	$Menu/Box/Nomad.pressed.connect(func() -> void: GameManager.start_match(randi(), MapGenerator.Mode.NOMAD))
-	$Menu/Box/Practice.pressed.connect(func() -> void: GameManager.start_match(randi(), MapGenerator.Mode.PRACTICE))
+	$Menu/Box/Save.pressed.connect(func() -> void:
+		_save_as(SaveStore.new_name(world))
+		_show_menu(false))
+	$Menu/Box/Load.pressed.connect(func() -> void:
+		_menu.hide()
+		_load_dialog.open())
+	_load_dialog.closed.connect(func() -> void: _show_menu(true))
+	$Menu/Box/Restart.pressed.connect(GameManager.restart_match)
+	$Menu/Box/MainMenu.pressed.connect(GameManager.open_menu)
+	world.player_defeated.connect(_on_player_defeated)
+	world.match_finished.connect(_on_match_finished)
+	world.countdown_started.connect(_on_countdown_started)
 	$Menu/Box/Quit.pressed.connect(func() -> void: get_tree().quit())
 	_menu.hide()
 	_notice.hide()
@@ -85,6 +99,12 @@ func _process(delta: float) -> void:
 	_population.text = "Bevölkerung: %d/%d" % [player.population, player.population_limit()]
 	_notice_time -= delta
 	_notice.visible = _notice_time > 0.0
+	_countdowns.text = _countdown_text()
+	if not GameManager.is_paused and world.winner_team < 0:
+		_autosave_time -= delta
+		if _autosave_time <= 0.0:
+			_autosave_time = AUTOSAVE_SECONDS
+			SaveStore.save(world, SaveStore.AUTOSAVE)
 	if _needs_refresh:
 		_show_selection()
 	elif _needs_rebuild:
@@ -97,6 +117,49 @@ func _process(delta: float) -> void:
 func _update_status() -> void:
 	var speed: String = ("%.1f" % GameManager.speed()).replace(".", ",")
 	_status.text = "%s   (%s)" % [Texts.AGES[world.players[PlayerInput.PLAYER].age], "Pause" if GameManager.is_paused else "Tempo " + speed]
+
+
+func _save_as(name: String) -> void:
+	_announce("Gespeichert: %s" % name if SaveStore.save(world, name) else "Das Speichern ist fehlgeschlagen.")
+
+
+func _quickload() -> void:
+	var saved: SimWorld = SaveStore.load_world(SaveStore.QUICKSAVE)
+	if saved == null:
+		_announce("Es gibt noch keine Schnellspeicherung.")
+	else:
+		GameManager.continue_match(saved)
+
+
+func _countdown_text() -> String:
+	var lines: PackedStringArray = []
+	for reason: StringName in world.countdowns:
+		var seconds: int = world.countdowns[reason]
+		lines.append("%s (%s): noch %d:%02d" % [Texts.COUNTDOWNS[reason], _team_name(world.countdown_teams[reason]), seconds / 60, seconds % 60])
+	return "\n".join(lines)
+
+
+func _team_name(team: int) -> String:
+	var names: PackedStringArray = []
+	for player: int in world.players.size():
+		if world.players[player].team == team:
+			names.append(Texts.player_name(player))
+	return " und ".join(names)
+
+
+func _on_countdown_started(reason: StringName, team: int) -> void:
+	_announce("%s: In 15 Minuten gewinnt diese Seite: %s" % [Texts.COUNTDOWNS[reason], _team_name(team)])
+
+
+func _on_player_defeated(player: int) -> void:
+	if player != PlayerInput.PLAYER:
+		_announce("%s ist besiegt." % Texts.player_name(player))
+	elif world.winner_team < 0:
+		_end_screen.open(world, false, &"defeat")
+
+
+func _on_match_finished(team: int, reason: StringName) -> void:
+	_end_screen.open(world, team == world.players[PlayerInput.PLAYER].team, reason)
 
 
 func _show_menu(is_open: bool) -> void:
@@ -135,6 +198,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		_on_escape()
 	elif key.keycode == KEY_F3 and not _menu.visible:
 		GameManager.set_paused(not GameManager.is_paused)
+	elif key.keycode == KEY_F5:
+		_save_as(SaveStore.QUICKSAVE)
+	elif key.keycode == KEY_F9:
+		_quickload()
 	elif key.keycode in [KEY_KP_ADD, KEY_PLUS, KEY_EQUAL]:
 		GameManager.change_speed(1)
 	elif key.keycode in [KEY_KP_SUBTRACT, KEY_MINUS]:
@@ -145,11 +212,17 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		player_input.select_town_center()
 	else:
 		return
-	get_viewport().set_input_as_handled()
+	if is_inside_tree():
+		# Loading a match has already taken this scene away.
+		get_viewport().set_input_as_handled()
 
 
 func _on_escape() -> void:
-	if _menu.visible:
+	if _end_screen.visible:
+		return
+	if _load_dialog.visible:
+		_load_dialog.close()
+	elif _menu.visible:
 		_show_menu(false)
 	elif player_input.placing != &"":
 		player_input.cancel_placing()
@@ -206,6 +279,9 @@ func _update_details() -> void:
 		_details.text = "%s: %d" % [Texts.RESOURCES[GameData.RESOURCES[resource.kind]["type"]], resource.amount]
 	elif entity is SimUnit:
 		var unit: SimUnit = entity as SimUnit
+		if unit.kind == GameData.ARTIFACT:
+			_details.text = _relic_owner(unit)
+			return
 		_details.text = "Trefferpunkte: %d/%d\n%s" % [ceili(unit.hp), unit.max_hp, _combat_line(unit)]
 		if unit.kind == GameData.PRIEST:
 			_progress.show()
@@ -232,7 +308,14 @@ func _combat_line(entity: SimEntity) -> String:
 	return "" if parts.is_empty() else "   ".join(parts) + "\n"
 
 
+func _relic_owner(relic: SimEntity) -> String:
+	return "Gehört niemandem" if relic.player < 0 else "Besitzer: %s" % Texts.player_name(relic.player)
+
+
 func _update_building_details(building: SimBuilding) -> void:
+	if building.kind == GameData.RUINS:
+		_details.text = _relic_owner(building)
+		return
 	_details.text = "Trefferpunkte: %d/%d\n%s" % [ceili(building.hp), building.max_hp, _combat_line(building)]
 	if building.player != PlayerInput.PLAYER:
 		return

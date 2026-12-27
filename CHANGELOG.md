@@ -1,8 +1,12 @@
 # Changelog
 
+## SemVer v0.28.0
+
+- 2026-12-27 (a3a1a8d): feat(ui): save, load and leave matches and show the final score
+
 ## SemVer v0.27.0
 
-- 2026-12-27 (9c3affd): feat(ui): add start menu with match settings and saved games
+- 2026-12-27 (af3aebc): feat(ui): add start menu with match settings and saved games
 
 ## SemVer v0.26.0
 

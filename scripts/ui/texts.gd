@@ -49,6 +49,8 @@ const NAMES: Dictionary = {
 	&"elephant": "Elefant",
 	&"lion": "Löwe",
 	&"alligator": "Alligator",
+	&"artifact": "Artefakt",
+	&"ruins": "Ruinen",
 	&"town_center": "Dorfzentrum",
 	&"house": "Haus",
 	&"granary": "Getreidespeicher",
@@ -117,6 +119,7 @@ const TECHS: Dictionary = {
 	&"plow": ["Pflug", "Bauernhöfe: +75 Nahrung", "buildings/farm", "II"],
 	&"irrigation": ["Bewässerung", "Bauernhöfe: +75 Nahrung", "buildings/farm", "III"],
 	&"wheel": ["Rad", "Dorfbewohner werden schneller, erlaubt Streitwagen", "icons/wheel", ""],
+	&"writing": ["Schrift", "Zeigt, was Verbündete sehen", "buildings/government_center", ""],
 	&"architecture": ["Architektur", "Gebäude: +20 % Trefferpunkte und kürzere Bauzeit", "icons/hammer", ""],
 	&"nobility": ["Adel", "Berittene Einheiten: +15 % Trefferpunkte", "units/cavalry", "+15 % TP"],
 	&"aristocracy": ["Aristokratie", "Einheiten der Akademie: +25 % Tempo", "units/hoplite", "Tempo"],
@@ -162,8 +165,11 @@ const NOTICES: Dictionary = {
 	&"farm_exhausted": "Ein Bauernhof ist erschöpft.",
 	&"no_landing": "Hier kann das Schiff nicht anlegen.",
 	&"under_attack": "Du wirst angegriffen!",
+	&"relic_captured": "Du hast ein Fundstück in Besitz genommen.",
 	&"cannot_convert": "Dieses Ziel lässt sich nicht bekehren.",
 }
+
+const COUNTDOWNS: Dictionary = {&"wonder": "Weltwunder", &"artifacts": "Alle Artefakte", &"ruins": "Alle Ruinen"}
 
 const HELP: String = """Linksklick / Rahmen: auswählen     Doppelklick: alle gleichen im Bild
 Rechtsklick: gehen, sammeln, bauen, reparieren, jagen, angreifen,
@@ -174,7 +180,12 @@ B: Baumenü     C: Dorfbewohner     X: Halt oder letzten Auftrag abbrechen
 H: Dorfzentrum     Punkt: untätiger Dorfbewohner
 Strg+0–9: Gruppe festlegen, 0–9: Gruppe wählen
 Entf: Auswahl löschen     + / −: Spieltempo
+F5: Schnell speichern     F9: Schnellspeicherung laden
 F3: Pause     F11: Vollbild     Esc: abbrechen / Menü"""
+
+
+static func player_name(player: int) -> String:
+	return "Du" if player == 0 else "Computer %d" % player
 
 
 ## Name of a unit, building, resource or technology.
