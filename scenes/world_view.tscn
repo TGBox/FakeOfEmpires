@@ -1,0 +1,22 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/view/world_view.gd" id="view"]
+
+[node name="WorldView" type="Node2D"]
+script = ExtResource("view")
+
+[node name="Ground" type="MeshInstance2D" parent="."]
+
+[node name="GroundMarks" type="Node2D" parent="."]
+
+[node name="Flat" type="Node2D" parent="."]
+
+[node name="Objects" type="Node2D" parent="."]
+y_sort_enabled = true
+
+[node name="Missiles" type="Node2D" parent="."]
+
+[node name="Fog" type="MeshInstance2D" parent="."]
+
+[node name="StatusBars" type="Node2D" parent="."]
+

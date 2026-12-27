@@ -2,6 +2,11 @@
 
 [ext_resource type="Script" path="res://scripts/ui/hud.gd" id="hud"]
 [ext_resource type="Script" path="res://scripts/ui/minimap.gd" id="minimap"]
+[ext_resource type="Script" path="res://scripts/ui/load_dialog.gd" id="load"]
+[ext_resource type="Script" path="res://scripts/ui/tribute_dialog.gd" id="tribute"]
+[ext_resource type="Script" path="res://scripts/ui/volume_sliders.gd" id="volumes"]
+[ext_resource type="Script" path="res://scripts/ui/briefing.gd" id="briefing"]
+[ext_resource type="Script" path="res://scripts/ui/end_screen.gd" id="end"]
 [ext_resource type="Theme" path="res://assets/materials/ui_theme.tres" id="theme"]
 
 [node name="Hud" type="CanvasLayer"]
@@ -38,7 +43,7 @@ grow_vertical = 0
 theme_override_constants/separation = 16
 
 [node name="Info" type="HBoxContainer" parent="BottomBar/Row"]
-custom_minimum_size = Vector2(340, 0)
+custom_minimum_size = Vector2(330, 0)
 theme_override_constants/separation = 12
 
 [node name="Portrait" type="TextureRect" parent="BottomBar/Row/Info"]
@@ -99,18 +104,142 @@ horizontal_alignment = 1
 [node name="Help" type="Label" parent="Menu/Box"]
 theme_override_font_sizes/font_size = 13
 
+[node name="Goals" type="Button" parent="Menu/Box"]
+focus_mode = 0
+text = "Auftrag anzeigen"
+
 [node name="Resume" type="Button" parent="Menu/Box"]
 focus_mode = 0
 text = "Weiterspielen"
 
-[node name="NewMap" type="Button" parent="Menu/Box"]
-focus_mode = 0
-text = "Neue Karte"
+[node name="Files" type="HBoxContainer" parent="Menu/Box"]
 
-[node name="Nomad" type="Button" parent="Menu/Box"]
+[node name="Save" type="Button" parent="Menu/Box/Files"]
+size_flags_horizontal = 3
 focus_mode = 0
-text = "Neue Karte als Nomaden (ohne Dorfzentrum)"
+text = "Spiel speichern"
 
-[node name="Quit" type="Button" parent="Menu/Box"]
+[node name="Load" type="Button" parent="Menu/Box/Files"]
+size_flags_horizontal = 3
+focus_mode = 0
+text = "Spiel laden"
+
+[node name="Restart" type="Button" parent="Menu/Box"]
+focus_mode = 0
+text = "Neue Karte mit denselben Einstellungen"
+
+[node name="Leave" type="HBoxContainer" parent="Menu/Box"]
+
+[node name="MainMenu" type="Button" parent="Menu/Box/Leave"]
+size_flags_horizontal = 3
+focus_mode = 0
+text = "Zum Hauptmenü"
+
+[node name="Quit" type="Button" parent="Menu/Box/Leave"]
+size_flags_horizontal = 3
 focus_mode = 0
 text = "Spiel beenden"
+
+[node name="Volumes" type="GridContainer" parent="Menu/Box"]
+theme_override_constants/h_separation = 14
+columns = 2
+script = ExtResource("volumes")
+
+[node name="Countdowns" type="Label" parent="."]
+theme = ExtResource("theme")
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -420.0
+offset_top = 44.0
+offset_right = -12.0
+mouse_filter = 2
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 5
+horizontal_alignment = 2
+
+[node name="Messages" type="Label" parent="."]
+theme = ExtResource("theme")
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 12.0
+offset_top = -210.0
+offset_bottom = -210.0
+grow_vertical = 0
+mouse_filter = 2
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 5
+
+[node name="Chat" type="LineEdit" parent="."]
+visible = false
+theme = ExtResource("theme")
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 12.0
+offset_top = -202.0
+offset_right = 520.0
+offset_bottom = -170.0
+max_length = 120
+placeholder_text = "Nachricht an alle"
+
+[node name="Goals" type="Label" parent="."]
+theme = ExtResource("theme")
+offset_left = 12.0
+offset_top = 48.0
+mouse_filter = 2
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 15
+
+[node name="Briefing" type="PanelContainer" parent="."]
+theme = ExtResource("theme")
+script = ExtResource("briefing")
+
+[node name="LoadDialog" type="PanelContainer" parent="."]
+theme = ExtResource("theme")
+script = ExtResource("load")
+
+[node name="TributeDialog" type="PanelContainer" parent="."]
+theme = ExtResource("theme")
+script = ExtResource("tribute")
+
+[node name="EndScreen" type="PanelContainer" parent="."]
+theme = ExtResource("theme")
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("end")
+
+[node name="Box" type="VBoxContainer" parent="EndScreen"]
+theme_override_constants/separation = 16
+
+[node name="Title" type="Label" parent="EndScreen/Box"]
+theme_override_font_sizes/font_size = 26
+horizontal_alignment = 1
+
+[node name="Table" type="GridContainer" parent="EndScreen/Box"]
+theme_override_constants/h_separation = 36
+theme_override_constants/v_separation = 6
+columns = 5
+
+[node name="Buttons" type="HBoxContainer" parent="EndScreen/Box"]
+theme_override_constants/separation = 12
+alignment = 1
+
+[node name="Continue" type="Button" parent="EndScreen/Box/Buttons"]
+focus_mode = 0
+text = "Weiter zusehen"
+
+[node name="Next" type="Button" parent="EndScreen/Box/Buttons"]
+focus_mode = 0
+text = "Nächste Mission"
+
+[node name="Again" type="Button" parent="EndScreen/Box/Buttons"]
+focus_mode = 0
+text = "Noch einmal"
+
+[node name="Menu" type="Button" parent="EndScreen/Box/Buttons"]
+focus_mode = 0
+text = "Zum Hauptmenü"

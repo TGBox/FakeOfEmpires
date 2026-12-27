@@ -26,5 +26,6 @@ void fragment() {
 	vec3 color = mix(land, texture(desert, tile / 5.0).rgb * 0.92, smoothstep(0.12, 0.4, shore));
 	color = mix(color, vec3(0.8, 0.88, 0.86), smoothstep(0.44, 0.49, shore) * 0.7);
 	color = mix(color, sea, smoothstep(0.49, 0.53, shore));
-	COLOR = vec4(color, 1.0);
+	// Vertex colours hold the light on slopes; 0.5 is flat ground.
+	COLOR = vec4(color * (0.4 + 1.2 * COLOR.r), 1.0);
 }
