@@ -1,8 +1,12 @@
 # Changelog
 
+## SemVer v0.43.0
+
+- 2026-12-27 (3973180): feat(campaign): add three campaigns with fifteen missions
+
 ## SemVer v0.42.0
 
-- 2026-12-27 (5282802): feat(sim): add goals for scenarios
+- 2026-12-27 (5a9e088): feat(sim): add goals for scenarios
 
 ## SemVer v0.41.0
 
