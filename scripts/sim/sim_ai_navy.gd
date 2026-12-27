@@ -153,7 +153,7 @@ static func _command_warships(world: SimWorld, ai: SimAi, warships: Array[SimUni
 		if building.kind == GameData.DOCK and SimCombat.is_enemy(world, world.units[idle[0]], building) and building.center().distance_to(from) < best:
 			target = building
 			best = building.center().distance_to(from)
-	if target != null:
+	if target != null and not (ai.is_peaceful and best > 14.0):
 		ai._issue(world, &"interact", {"units": idle, "target": target.id})
 
 
@@ -199,7 +199,7 @@ static func _land(world: SimWorld, ai: SimAi, state: Dictionary, transports: Arr
 
 
 static func _board(world: SimWorld, ai: SimAi, state: Dictionary, transports: Array[SimUnit]) -> void:
-	if transports.is_empty() or world.tick_count < ai.next_attack_tick:
+	if ai.is_peaceful or transports.is_empty() or world.tick_count < ai.next_attack_tick:
 		return
 	var home: int = ground_region(world, ai.home)
 	var soldiers: Array[SimUnit] = state["army"].filter(func(unit: SimUnit) -> bool: return world.map.region_at(unit.cell()) == home)

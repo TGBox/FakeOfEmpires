@@ -1,8 +1,12 @@
 # Changelog
 
+## SemVer v0.42.0
+
+- 2026-12-27 (5282802): feat(sim): add goals for scenarios
+
 ## SemVer v0.41.0
 
-- 2026-12-27 (e2a2c13): feat(ai): build fleets, fish and land on other islands
+- 2026-12-27 (c14de69): feat(ai): build fleets, fish and land on other islands
 
 ## SemVer v0.40.0
 

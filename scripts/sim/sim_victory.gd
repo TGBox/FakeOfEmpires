@@ -16,6 +16,10 @@ static func update(world: SimWorld) -> void:
 	if world.winner_team >= 0:
 		return
 	_check_defeats(world)
+	if not world.goals.is_empty():
+		if world.winner_team < 0:
+			SimGoals.update(world)
+		return
 	if world.winner_team < 0 and world.settings.victory == MatchSettings.Victory.STANDARD:
 		_check_countdowns(world)
 
@@ -61,6 +65,10 @@ static func _check_defeats(world: SimWorld) -> void:
 			world.player_defeated.emit(player)
 		if not owner.is_defeated:
 			teams[owner.team] = true
+	if not world.goals.is_empty():
+		if not teams.has(world.players[SimGoals.PERSON].team):
+			world.finish(SimGoals.enemy_team(world), &"conquest")
+		return
 	if world.players.size() > 1 and teams.size() == 1:
 		world.finish(teams.keys()[0], &"conquest")
 	elif teams.is_empty():

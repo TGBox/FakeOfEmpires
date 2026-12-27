@@ -20,6 +20,15 @@ var victory: Victory = Victory.STANDARD
 var stock: Stock = Stock.LOW
 var start_age: int = GameData.Age.STONE
 var difficulty: Difficulty = Difficulty.EASY
+## Campaign mission this match belongs to, if any.
+var campaign: StringName = &""
+var mission: int = 0
+## Name of the scenario file, if any.
+var scenario: String = ""
+## Title and introduction of a scenario.
+var title: String = ""
+var briefing: String = ""
+var hint: String = ""
 var is_nomad: bool = false
 var is_map_revealed: bool = false
 ## One team number per player; player 0 is the person at the screen.

@@ -51,6 +51,8 @@ var next_scold_tick: int = 0
 ## Counts trained units so that the army becomes a mix.
 var trained: int = 0
 
+## Never attacks, only defends itself. Used by scenarios.
+var is_peaceful: bool = false
 ## No enemy can be reached on foot.
 var is_cut_off: bool = false
 ## Water beside the chosen place for the dock; 0 while none is known.
@@ -495,7 +497,7 @@ func _command_army(world: SimWorld, owner: SimPlayer, state: Dictionary, intrude
 	var is_desperate: bool = state["villagers"].size() < 2 and owner.stock[GameData.Res.FOOD] < 50
 	if is_attacking and army.size() < 3:
 		is_attacking = false
-	if is_cut_off:
+	if is_cut_off or is_peaceful:
 		is_attacking = false
 	elif is_desperate and not army.is_empty():
 		is_attacking = true

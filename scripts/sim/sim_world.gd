@@ -20,6 +20,8 @@ signal tech_completed(player: int, tech: StringName)
 signal player_defeated(player: int)
 signal countdown_started(reason: StringName, team: int)
 signal match_finished(team: int, reason: StringName)
+## A goal of a scenario was reached or lost again.
+signal goal_changed(index: int)
 ## Something audible: gather, strike, shot, impact or chant, and what caused it.
 signal sounded(event: StringName, source: StringName, position: Vector2)
 signal notice(player: int, key: StringName)
@@ -54,6 +56,8 @@ var countdowns: Dictionary[StringName, int] = {}
 var countdown_teams: Dictionary[StringName, int] = {}
 
 var _next_id: int = 1
+## Goals of a scenario; empty for a normal match. See SimGoals.
+var goals: Array[Dictionary] = []
 var _commands: Array[Dictionary] = []
 var _path_queue: Array[int] = []
 var _slot_usage: Dictionary[Vector2i, int] = {}
