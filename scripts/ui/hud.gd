@@ -3,44 +3,28 @@ extends CanvasLayer
 
 ## Resource bar, selection details, command buttons and game menu (in German).
 
-const NAMES: Dictionary = {
-	GameData.VILLAGER: "Dorfbewohner",
-	GameData.HOUSE: "Haus",
-	GameData.TOWN_CENTER: "Dorfzentrum",
-	GameData.GRANARY: "Getreidespeicher",
-	GameData.STORAGE_PIT: "Lagergrube",
-	GameData.TREE: "Baum",
-	GameData.BERRIES: "Beerenstrauch",
-	GameData.GOLD_MINE: "Goldmine",
-	GameData.STONE_MINE: "Steinbruch",
-}
-const RESOURCE_NAMES: Array[String] = ["Nahrung", "Holz", "Stein", "Gold"]
 const RESOURCE_COLORS: Array[Color] = [Color(0.95, 0.45, 0.4), Color(0.75, 0.55, 0.32), Color(0.8, 0.8, 0.8), Color(1.0, 0.85, 0.3)]
 const BUILD_MENU: Array = [
-	[GameData.HOUSE, KEY_H], [GameData.GRANARY, KEY_G], [GameData.STORAGE_PIT, KEY_L], [GameData.TOWN_CENTER, KEY_Z],
+	[&"house", KEY_H], [&"granary", KEY_G], [&"storage_pit", KEY_L], [&"barracks", KEY_K], [&"dock", KEY_O],
+	[&"town_center", KEY_Z], [&"market", KEY_M], [&"farm", KEY_F], [&"archery_range", KEY_P], [&"stable", KEY_J],
+	[&"small_wall", KEY_U], [&"watch_tower", KEY_T], [&"government_center", KEY_R], [&"temple", KEY_E],
+	[&"academy", KEY_Y], [&"siege_workshop", KEY_V], [&"wonder", KEY_N],
 ]
-const NOTICES: Dictionary = {
-	&"too_expensive": "Nicht genug Rohstoffe.",
-	&"blocked": "Hier kann nicht gebaut werden.",
-	&"need_houses": "Du brauchst mehr Häuser.",
-	&"no_drop_site": "Kein Lagerplatz erreichbar.",
-	&"unreachable": "Dieses Ziel ist nicht erreichbar.",
-}
-const HELP: String = """Linksklick / Rahmen: auswählen
-Doppelklick: alle gleichen Einheiten im Bild
-Rechtsklick: gehen, sammeln, bauen, abliefern
-Pfeiltasten / WASD / Bildschirmrand: scrollen
-Mausrad: Zoom
-B: Baumenü     C: Dorfbewohner ausbilden
-H: Dorfzentrum     Punkt: untätiger Dorfbewohner
-Strg+0–9: Gruppe festlegen, 0–9: Gruppe wählen
-Entf: Auswahl löschen     + / −: Spieltempo
-F3: Pause     F11: Vollbild     Esc: abbrechen / Menü"""
+## Given to units and technologies in order. B, C, H, X and WASD are taken.
+const PRODUCTION_KEYS: Array[Key] = [
+	KEY_Q, KEY_E, KEY_R, KEY_T, KEY_F, KEY_G, KEY_V, KEY_Z, KEY_U, KEY_I, KEY_O, KEY_P, KEY_J, KEY_K, KEY_L, KEY_M, KEY_N,
+]
+const COLUMNS: int = 9
 
 var player_input: PlayerInput
 var world: SimWorld
 
 var _is_build_menu_open: bool = false
+## Which commands are possible has changed, or the selected things themselves.
+var _needs_rebuild: bool = false
+var _needs_refresh: bool = false
+var _queue_length: int = 0
+var _unit_icons: Dictionary[StringName, Texture2D] = {}
 var _notice_time: float = 0.0
 var _stock_labels: Array[Label] = []
 var _hotkeys: Dictionary[int, Button] = {}
@@ -72,14 +56,19 @@ func setup(new_input: PlayerInput) -> void:
 		_stock_labels.append(label)
 	player_input.selection_changed.connect(_on_selection_changed)
 	world.notice.connect(_on_notice)
-	world.building_completed.connect(func(_building: SimBuilding) -> void: _rebuild_commands())
+	world.building_completed.connect(func(_building: SimBuilding) -> void: _needs_rebuild = true)
+	world.entity_removed.connect(func(entity: SimEntity) -> void: _needs_rebuild = _needs_rebuild or entity is SimBuilding)
+	world.entity_changed.connect(func(entity: SimEntity) -> void: _needs_refresh = _needs_refresh or entity.id in player_input.selection)
+	world.tech_completed.connect(_on_tech_completed)
+	_commands.columns = COLUMNS
 	GameManager.pause_toggled.connect(func(_paused: bool) -> void: _update_status())
 	GameManager.speed_changed.connect(func(_speed: float) -> void: _update_status())
 	_menu_button.pressed.connect(func() -> void: _show_menu(true))
-	$Menu/Box/Help.text = HELP
+	$Menu/Box/Help.text = Texts.HELP
 	$Menu/Box/Resume.pressed.connect(func() -> void: _show_menu(false))
-	$Menu/Box/NewMap.pressed.connect(func() -> void: GameManager.start_match(randi(), false))
-	$Menu/Box/Nomad.pressed.connect(func() -> void: GameManager.start_match(randi(), true))
+	$Menu/Box/NewMap.pressed.connect(func() -> void: GameManager.start_match(randi(), MapGenerator.Mode.NORMAL))
+	$Menu/Box/Nomad.pressed.connect(func() -> void: GameManager.start_match(randi(), MapGenerator.Mode.NOMAD))
+	$Menu/Box/Practice.pressed.connect(func() -> void: GameManager.start_match(randi(), MapGenerator.Mode.PRACTICE))
 	$Menu/Box/Quit.pressed.connect(func() -> void: get_tree().quit())
 	_menu.hide()
 	_notice.hide()
@@ -92,10 +81,14 @@ func _process(delta: float) -> void:
 		return
 	var player: SimPlayer = world.players[PlayerInput.PLAYER]
 	for type: int in GameData.RESOURCE_COUNT:
-		_stock_labels[type].text = "%s: %d" % [RESOURCE_NAMES[type], player.stock[type]]
+		_stock_labels[type].text = "%s: %d" % [Texts.RESOURCES[type], player.stock[type]]
 	_population.text = "Bevölkerung: %d/%d" % [player.population, player.population_limit()]
 	_notice_time -= delta
 	_notice.visible = _notice_time > 0.0
+	if _needs_refresh:
+		_show_selection()
+	elif _needs_rebuild:
+		_rebuild_commands()
 	for button: Button in _button_costs:
 		button.modulate = Color.WHITE if player.can_afford(_button_costs[button]) else Color(0.55, 0.5, 0.5)
 	_update_details()
@@ -103,7 +96,7 @@ func _process(delta: float) -> void:
 
 func _update_status() -> void:
 	var speed: String = ("%.1f" % GameManager.speed()).replace(".", ",")
-	_status.text = "Pause" if GameManager.is_paused else "Steinzeit   (Tempo %s)" % speed
+	_status.text = "%s   (%s)" % [Texts.AGES[world.players[PlayerInput.PLAYER].age], "Pause" if GameManager.is_paused else "Tempo " + speed]
 
 
 func _show_menu(is_open: bool) -> void:
@@ -113,8 +106,23 @@ func _show_menu(is_open: bool) -> void:
 
 func _on_notice(player: int, key: StringName) -> void:
 	if player == PlayerInput.PLAYER:
-		_notice.text = NOTICES[key]
-		_notice_time = 3.0
+		_announce(Texts.NOTICES[key])
+
+
+func _announce(text: String) -> void:
+	_notice.text = text
+	_notice_time = 3.0
+
+
+func _on_tech_completed(player: int, tech: StringName) -> void:
+	if player != PlayerInput.PLAYER:
+		return
+	_needs_rebuild = true
+	if GameData.TECHS[tech]["effects"].any(func(effect: Dictionary) -> bool: return effect.has("advance")):
+		_announce("Du hast die %s erreicht!" % Texts.name_of(tech))
+		_update_status()
+	else:
+		_announce("Erforscht: %s" % Texts.name_of(tech))
 
 
 # --- keyboard ---------------------------------------------------------------
@@ -144,7 +152,7 @@ func _on_escape() -> void:
 	if _menu.visible:
 		_show_menu(false)
 	elif player_input.placing != &"":
-		player_input.placing = &""
+		player_input.cancel_placing()
 	elif _is_build_menu_open:
 		_open_build_menu(false)
 	elif not player_input.selection.is_empty():
@@ -157,15 +165,24 @@ func _on_escape() -> void:
 
 func _on_selection_changed() -> void:
 	_is_build_menu_open = false
+	_show_selection()
+
+
+func _show_selection() -> void:
+	_needs_refresh = false
 	_rebuild_commands()
 	var entity: SimEntity = null
 	if not player_input.selection.is_empty():
 		entity = world.get_entity(player_input.selection[0])
 	_portrait.visible = entity != null
-	if entity is SimUnit:
+	if entity == null:
+		pass
+	elif entity is SimUnit:
 		_portrait.texture = _unit_icon(entity.kind)
 	elif entity is SimBuilding:
-		_portrait.texture = _cropped(WorldView.building_texture(entity.kind))
+		_portrait.texture = _building_icon(entity.kind, world.owner_of(entity).age)
+	elif entity.kind == GameData.CARCASS:
+		_portrait.texture = _unit_icon((entity as SimResource).animal)
 	elif entity is SimResource:
 		_portrait.texture = _cropped(WorldView.resource_texture(entity.kind, 0))
 	_update_details()
@@ -180,33 +197,61 @@ func _update_details() -> void:
 	var entity: SimEntity = world.get_entity(player_input.selection[0])
 	if entity == null:
 		return
-	_title.text = NAMES[entity.kind]
+	_title.text = Texts.name_of(entity.kind)
 	if player_input.selection.size() > 1:
-		_title.text = "%d × %s" % [player_input.selection.size(), NAMES[entity.kind]]
+		_title.text = "%d × %s" % [player_input.selection.size(), Texts.name_of(entity.kind)]
 		_details.text = ""
 	elif entity is SimResource:
 		var resource: SimResource = entity as SimResource
-		_details.text = "%s: %d" % [RESOURCE_NAMES[GameData.RESOURCES[resource.kind]["type"]], resource.amount]
+		_details.text = "%s: %d" % [Texts.RESOURCES[GameData.RESOURCES[resource.kind]["type"]], resource.amount]
 	elif entity is SimUnit:
 		var unit: SimUnit = entity as SimUnit
-		_details.text = "Trefferpunkte: %d/%d" % [unit.hp, unit.max_hp]
+		_details.text = "Trefferpunkte: %d/%d\n%s" % [ceili(unit.hp), unit.max_hp, _combat_line(unit)]
+		if unit.kind == GameData.PRIEST:
+			_progress.show()
+			_progress.value = unit.faith
 		if unit.carry_amount > 0:
-			_details.text += "\nTrägt %s: %d" % [RESOURCE_NAMES[unit.carry_type], unit.carry_amount]
+			_details.text += "Trägt %s: %d" % [Texts.RESOURCES[unit.carry_type], unit.carry_amount]
+		var capacity: int = world.stats_of(unit)["capacity"]
+		if capacity > 0:
+			_details.text += "An Bord: %d/%d" % [unit.cargo.size(), capacity]
 	elif entity is SimBuilding:
 		_update_building_details(entity as SimBuilding)
 
 
+## Attack, armour and range, as far as the unit or building has them.
+func _combat_line(entity: SimEntity) -> String:
+	var stats: Dictionary = world.stats_of(entity)
+	var parts: PackedStringArray = []
+	if stats["attack"] > 0:
+		parts.append("Angriff %d" % stats["attack"])
+	if stats["armor"] > 0 or stats["pierce"] > 0:
+		parts.append("Rüstung %d/%d" % [stats["armor"], stats["pierce"]])
+	if stats["range"] > 0.0:
+		parts.append("Reichweite %d" % stats["range"])
+	return "" if parts.is_empty() else "   ".join(parts) + "\n"
+
+
 func _update_building_details(building: SimBuilding) -> void:
-	_details.text = "Trefferpunkte: %d/%d" % [building.hp, building.max_hp]
+	_details.text = "Trefferpunkte: %d/%d\n%s" % [ceili(building.hp), building.max_hp, _combat_line(building)]
+	if building.player != PlayerInput.PLAYER:
+		return
+	if building.queue.size() != _queue_length:
+		_queue_length = building.queue.size()
+		_needs_rebuild = true
 	if not building.is_complete:
-		_details.text += "\nIm Bau"
+		_details.text += "Im Bau"
 		_progress.show()
 		_progress.value = building.progress * 100.0
+	elif building.kind == GameData.FARM:
+		_details.text += "Nahrung: %d" % building.food
 	elif not building.queue.is_empty():
-		var kind: StringName = building.queue[0]
-		_details.text += "\nBildet aus: %s (%d)" % [NAMES[kind], building.queue.size()]
+		var item: StringName = building.queue[0]
+		var owner: SimPlayer = world.owner_of(building)
+		var label: String = Texts.name_of(item if GameData.TECHS.has(item) else owner.current_kind(item))
+		_details.text += "%s (%d)" % [label, building.queue.size()]
 		_progress.show()
-		_progress.value = building.train_progress / GameData.UNITS[kind]["train_time"] * 100.0
+		_progress.value = building.train_progress / world.queue_time(building) * 100.0
 
 
 # --- command buttons --------------------------------------------------------
@@ -217,31 +262,97 @@ func _open_build_menu(is_open: bool) -> void:
 
 
 func _rebuild_commands() -> void:
+	_needs_rebuild = false
 	for child: Node in _commands.get_children():
 		_commands.remove_child(child)
 		child.queue_free()
 	_hotkeys.clear()
 	_button_costs.clear()
-	if not player_input.selected_units().is_empty():
-		if _is_build_menu_open:
-			for entry: Array in BUILD_MENU:
-				var kind: StringName = entry[0]
-				if world.is_building_available(kind, PlayerInput.PLAYER):
-					var cost: Array = GameData.BUILDINGS[kind]["cost"]
-					_add_command(_cropped(WorldView.building_texture(kind)), NAMES[kind], entry[1], player_input.begin_placing.bind(kind), cost)
-			_add_command(null, "Zurück", KEY_B, _open_build_menu.bind(false))
-		else:
-			_add_command(_cropped(WorldView.building_texture(GameData.HOUSE)), "Bauen", KEY_B, _open_build_menu.bind(true))
-			_add_command(null, "Halt", KEY_X, player_input.stop_selected)
+	var units: Array[int] = player_input.selected_units()
+	if not units.is_empty():
+		var has_villager: bool = units.any(func(id: int) -> bool: return world.units[id].kind == GameData.VILLAGER)
+		if _is_build_menu_open and has_villager:
+			_add_build_commands()
+			return
+		if has_villager:
+			_add_command(_building_icon(GameData.HOUSE), "Bauen", KEY_B, _open_build_menu.bind(true))
+		_add_command(null, "Halt", KEY_X, player_input.stop_selected)
 		return
 	var building: SimBuilding = player_input.selected_building()
 	if building != null and building.is_complete:
-		for kind: StringName in GameData.BUILDINGS[building.kind]["trains"]:
-			_add_command(_unit_icon(kind), "%s ausbilden" % NAMES[kind], KEY_C, player_input.train.bind(kind), GameData.UNITS[kind]["cost"])
-			_add_command(null, "Abbruch", KEY_X, player_input.cancel_training)
+		_add_production_commands(building)
 
 
-func _add_command(icon: Texture2D, text: String, key: Key, action: Callable, cost: Array = []) -> void:
+func _add_build_commands() -> void:
+	var player: SimPlayer = world.players[PlayerInput.PLAYER]
+	for entry: Array in BUILD_MENU:
+		var kind: StringName = entry[0]
+		var data: Dictionary = GameData.BUILDINGS[kind].merged(GameData.BUILDING_DEFAULTS)
+		if player.age < data["age"]:
+			continue
+		var current: StringName = player.current_kind(kind)
+		var missing: String = ""
+		if not world.is_building_available(kind, PlayerInput.PLAYER):
+			missing = _missing_for_building(kind, data)
+		_add_command(
+			_building_icon(current, player.age), Texts.name_of(current), entry[1],
+			player_input.begin_placing.bind(kind), player.stats(current)["cost"], missing
+		)
+	_add_command(null, "Zurück", KEY_B, _open_build_menu.bind(false))
+
+
+func _missing_for_building(kind: StringName, data: Dictionary) -> String:
+	if data["requires"] != &"" and not world.players[PlayerInput.PLAYER].techs.has(data["requires"]):
+		return "%s (%s)" % [Texts.name_of(data["requires"]), Texts.name_of(GameData.TECHS[data["requires"]]["at"])]
+	if kind == GameData.TOWN_CENTER:
+		return Texts.name_of(&"government_center")
+	if not world.has_building(GameData.TOWN_CENTER, PlayerInput.PLAYER):
+		return Texts.name_of(GameData.TOWN_CENTER)
+	return Texts.name_of(data["needs"])
+
+
+func _add_production_commands(building: SimBuilding) -> void:
+	var player: SimPlayer = world.players[PlayerInput.PLAYER]
+	var keys: Array[Key] = PRODUCTION_KEYS.duplicate()
+	for kind: StringName in player.stats(building.kind)["trains"]:
+		var data: Dictionary = player.stats(kind)
+		if player.age < data["age"]:
+			continue
+		var current: StringName = player.current_kind(kind)
+		var missing: String = "" if world.is_unit_available(kind, PlayerInput.PLAYER) else Texts.name_of(data["requires"])
+		var key: Key = KEY_C if kind == GameData.VILLAGER else keys.pop_front()
+		_add_command(
+			_unit_icon(current), "%s ausbilden" % Texts.name_of(current), key,
+			player_input.train.bind(kind), player.stats(current)["cost"], missing
+		)
+	for tech: StringName in GameData.TECHS:
+		var data: Dictionary = GameData.TECHS[tech]
+		if data["at"] != building.kind or not world.is_tech_visible(tech, PlayerInput.PLAYER):
+			continue
+		var missing: String = ""
+		if not world.is_tech_available(tech, PlayerInput.PLAYER):
+			missing = _missing_for_tech(data)
+		var text: Array = Texts.TECHS[tech]
+		var button: Button = _add_command(
+			_tech_icon(text[2]), "%s erforschen\n%s" % [text[0], text[1]], keys.pop_front(),
+			player_input.research.bind(tech), data["cost"], missing
+		)
+		_add_badge(button, text[3])
+	if not building.queue.is_empty():
+		_add_command(null, "Abbruch", KEY_X, player_input.cancel_production)
+
+
+func _missing_for_tech(data: Dictionary) -> String:
+	if data.has("also"):
+		return Texts.name_of(data["also"])
+	var names: PackedStringArray = []
+	for kind: StringName in GameData.AGE_BUILDINGS[data["effects"][0]["advance"]]:
+		names.append(Texts.name_of(kind))
+	return "zwei von: " + ", ".join(names)
+
+
+## missing: what the player still needs, which greys the button out.
+func _add_command(icon: Texture2D, text: String, key: Key, action: Callable, cost: Array = [], missing: String = "") -> Button:
 	var button: Button = Button.new()
 	button.custom_minimum_size = Vector2(64.0, 58.0)
 	button.focus_mode = Control.FOCUS_NONE
@@ -251,27 +362,66 @@ func _add_command(icon: Texture2D, text: String, key: Key, action: Callable, cos
 	if icon == null:
 		button.text = text
 		button.add_theme_font_size_override("font_size", 12)
-	button.tooltip_text = "%s (%s)" % [text, OS.get_keycode_string(key)]
-	for type: int in cost.size():
-		if cost[type] > 0:
-			button.tooltip_text += "\n%s: %d" % [RESOURCE_NAMES[type], cost[type]]
+	button.tooltip_text = "%s (%s)" % [text, OS.get_keycode_string(key)] if "\n" not in text else text.replace("\n", " (%s)\n" % OS.get_keycode_string(key))
+	if not cost.is_empty():
+		button.tooltip_text += "\n" + Texts.cost(cost)
 	var hint: Label = Label.new()
 	hint.text = OS.get_keycode_string(key)
 	hint.position = Vector2(5.0, 1.0)
 	hint.add_theme_font_size_override("font_size", 11)
 	button.add_child(hint)
-	button.pressed.connect(action)
 	_commands.add_child(button)
+	if missing != "":
+		button.tooltip_text += "\nBenötigt: " + missing
+		button.modulate = Color(0.42, 0.4, 0.4)
+		button.pressed.connect(_announce.bind("Benötigt: " + missing))
+	else:
+		button.pressed.connect(action)
+		if not cost.is_empty():
+			_button_costs[button] = cost
 	_hotkeys[key] = button
-	if not cost.is_empty():
-		_button_costs[button] = cost
+	return button
 
 
+func _add_badge(button: Button, text: String) -> void:
+	var badge: Label = Label.new()
+	badge.text = text
+	badge.add_theme_font_size_override("font_size", 10)
+	badge.add_theme_color_override("font_outline_color", Color.BLACK)
+	badge.add_theme_constant_override("outline_size", 5)
+	badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	badge.position = Vector2(2.0, 41.0)
+	badge.size = Vector2(58.0, 14.0)
+	button.add_child(badge)
+
+
+func _tech_icon(path: String) -> Texture2D:
+	if path.begins_with("units/"):
+		return _unit_icon(StringName(path.trim_prefix("units/")))
+	return _cropped(load(WorldView.SPRITES + path + ".png"))
+
+
+## The unit as it stands on the map, without its shadow and the space around it.
 func _unit_icon(kind: StringName) -> Texture2D:
+	if _unit_icons.has(kind):
+		return _unit_icons[kind]
 	var icon: AtlasTexture = AtlasTexture.new()
 	icon.atlas = WorldView.unit_texture(kind)
-	icon.region = UnitSprites.region(&"idle", 0, 1).grow_individual(-22.0, 0.0, -22.0, -34.0)
+	var frame: Rect2 = UnitSprites.region(kind, &"idle", 0, 1)
+	var image: Image = player_input.view.image_of(icon.atlas).get_region(Rect2i(frame))
+	var body: Rect2i = Rect2i()
+	for y: int in image.get_height():
+		for x: int in image.get_width():
+			if image.get_pixel(x, y).a > 0.6:
+				var pixel: Rect2i = Rect2i(x, y, 1, 1)
+				body = pixel if body.size == Vector2i.ZERO else body.merge(pixel)
+	icon.region = Rect2(frame.position + Vector2(body.position), body.size)
+	_unit_icons[kind] = icon
 	return icon
+
+
+func _building_icon(kind: StringName, age: int = GameData.Age.STONE) -> Texture2D:
+	return _cropped(WorldView.building_texture(kind, age))
 
 
 func _cropped(texture: Texture2D) -> Texture2D:

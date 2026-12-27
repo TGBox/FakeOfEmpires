@@ -9,8 +9,10 @@ const RESOURCE_COLORS: Dictionary = {
 	GameData.BERRIES: Color(0.8, 0.2, 0.3),
 	GameData.GOLD_MINE: Color(1.0, 0.85, 0.2),
 	GameData.STONE_MINE: Color(0.75, 0.75, 0.75),
+	GameData.FISH: Color(0.6, 0.8, 0.95),
+	GameData.CARCASS: Color(0.6, 0.3, 0.2),
 }
-const TEAM_COLOR: Color = Color(0.3, 0.5, 1.0)
+const ANIMAL_COLOR: Color = Color(0.6, 0.4, 0.2)
 const REFRESH_SECONDS: float = 0.25
 
 var player_input: PlayerInput
@@ -39,13 +41,19 @@ func _repaint() -> void:
 	for resource: SimResource in world.resources.values():
 		image.set_pixelv(resource.cell, RESOURCE_COLORS[resource.kind])
 	for building: SimBuilding in world.buildings.values():
-		image.fill_rect(building.rect, TEAM_COLOR)
+		image.fill_rect(building.rect, WorldView.PLAYER_COLORS[building.player])
 	for unit: SimUnit in world.units.values():
-		image.set_pixelv(unit.cell().clamp(Vector2i.ZERO, Vector2i.ONE * (world.map.size - 1)), Color.WHITE)
+		image.set_pixelv(unit.cell().clamp(Vector2i.ZERO, Vector2i.ONE * (world.map.size - 1)), _unit_color(unit))
 	if _texture == null:
 		_texture = ImageTexture.create_from_image(image)
 	else:
 		_texture.update(image)
+
+
+func _unit_color(unit: SimUnit) -> Color:
+	if unit.player == GameData.NATURE:
+		return ANIMAL_COLOR
+	return Color.WHITE if unit.player == PlayerInput.PLAYER else WorldView.PLAYER_COLORS[unit.player].lightened(0.35)
 
 
 ## Matrix from map tiles to this control.

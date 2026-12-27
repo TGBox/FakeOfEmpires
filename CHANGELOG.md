@@ -1,8 +1,12 @@
 # Changelog
 
+## SemVer v0.15.0
+
+- 2026-12-27 (cfc811a): feat(ui): add build menu, research buttons and combat values
+
 ## SemVer v0.14.0
 
-- 2026-12-27 (8b5dda6): feat(ui): add German texts for units, buildings and technologies
+- 2026-12-27 (fc928ce): feat(ui): add German texts for units, buildings and technologies
 
 ## SemVer v0.13.0
 
