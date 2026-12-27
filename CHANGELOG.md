@@ -1,8 +1,12 @@
 # Changelog
 
+## SemVer v0.34.0
+
+- 2026-12-27 (2e59b22): feat(assets): synthesize sounds and four pieces of music
+
 ## SemVer v0.33.0
 
-- 2026-12-27 (1046584): feat(ui): choose a civilization, trade, send tributes and hold positions
+- 2026-12-27 (29504fc): feat(ui): choose a civilization, trade, send tributes and hold positions
 
 ## SemVer v0.32.0
 
